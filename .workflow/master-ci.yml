@@ -41,12 +41,7 @@ stages:
         name: frontend_build
         displayName: Vite 构建
         gccVersion: 10.3
+        # 全部串在一条命令里：各命令行可能运行在独立 shell，
+        # export PATH / cd 不能跨行传递；tar.gz 避免 xz 依赖
         commands:
-          - cd frontend
-          - wget -q https://npmmirror.com/mirrors/node/v20.18.1/node-v20.18.1-linux-x64.tar.xz
-          - tar -xf node-v20.18.1-linux-x64.tar.xz
-          - export PATH=$PWD/node-v20.18.1-linux-x64/bin:$PATH
-          - node -v && npm -v
-          - npm config set registry https://registry.npmmirror.com
-          - npm install
-          - npm run build
+          - cd frontend && wget -q https://npmmirror.com/mirrors/node/v20.18.1/node-v20.18.1-linux-x64.tar.gz && tar -xzf node-v20.18.1-linux-x64.tar.gz && export PATH=$PWD/node-v20.18.1-linux-x64/bin:$PATH && node -v && npm -v && npm install --registry=https://registry.npmmirror.com && npm run build
