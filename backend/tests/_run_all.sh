@@ -31,9 +31,10 @@ run() {
 }
 
 run m2 m2_api_regression.py
-# H5 链路：invite 造链接 → upload 走解析管线（各自自带前置，互不依赖）
+# H5 链路：invite 造链接 → upload 走解析管线 → 幂等重试（各自自带前置，互不依赖）
 run invite invite_api_check.py
 run h5 h5_upload_check.py
+run h5idem h5_upload_idempotent_check.py
 run m5 m5_api_regression.py
 run m6 m6_api_regression.py
 run orch orch_api_regression.py

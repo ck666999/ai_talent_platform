@@ -9,9 +9,9 @@ GET  /h5/upload/{id}    候选人轮询自己上传的解析进度
 员工 token 也不能访问 /h5/*（scope 校验）。
 AppException 由全局异常处理器统一转成 {code, message, data} JSON。
 """
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, UploadFile
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -66,12 +66,21 @@ def h5_upload(
     files: List[UploadFile] = File(..., description="简历文件，单次 ≤3 个"),
     profile=Depends(get_candidate_profile),
     db: Session = Depends(get_db),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """R-007 自助入口：走与 HR 批量导入同一 parser_service 管线。
     解析结果只回填本人档案的空字段，不覆盖已有值，不新建档案。
     格式/大小/空文件逐个校验，不合格的进 rejectedList 不中断其余文件。
+
+    幂等：前端 axios 对每个 POST 自动带 Idempotency-Key，
+    网络重试/连点时同 key 直接返回首次响应，不重复落文件与解析任务。
     """
-    data = H5Service(db).self_upload(profile, files, background)
+    from app.core.idempotency import run_idempotent
+
+    def _do():
+        return H5Service(db).self_upload(profile, files, background)
+
+    data = run_idempotent(db, idempotency_key, int(profile.id), "h5.self_upload", _do)
     return ApiResponse(code=0, data=data)
 
 
