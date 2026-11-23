@@ -16,6 +16,7 @@ from app.schemas.user import (
     UserUpdateResponse,
 )
 from app.core.deps import get_current_user, require_perm
+from typing import Optional
 
 router = APIRouter(prefix="/users", tags=["用户管理"])
 
@@ -24,10 +25,10 @@ router = APIRouter(prefix="/users", tags=["用户管理"])
 def list_users(
     page: int = 1,
     page_size: int = 20,
-    keyword: str | None = None,
-    dept_id: str | None = None,
-    role_code: str | None = None,
-    status: str | None = None,
+    keyword: Optional[str] = None,
+    dept_id: Optional[str] = None,
+    role_code: Optional[str] = None,
+    status: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user=Depends(require_perm("user:read")),
 ):

@@ -102,9 +102,9 @@ def build_list_item(p, ctx: PermContext, match_grade: Optional[str] = None) -> d
 def build_detail(
     p,
     ctx: PermContext,
-    work_exps: list | None = None,
-    edus: list | None = None,
-    tags: list | None = None,
+    work_exps: Optional[list] = None,
+    edus: Optional[list] = None,
+    tags: Optional[list] = None,
 ) -> dict:
     """
     详情页按角色裁剪：

@@ -18,13 +18,13 @@ class UserItem(BaseModel):
     id: str
     username: str
     real_name: str
-    phone: str | None = None
-    email: str | None = None
-    dept_id: str | None = None
-    dept_name: str | None = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    dept_id: Optional[str] = None
+    dept_name: Optional[str] = None
     roles: List[RoleItem] = []
     status: str
-    last_login_at: datetime | None = None
+    last_login_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
 
@@ -32,34 +32,34 @@ class UserItem(BaseModel):
 class UserListRequest(BaseModel):
     page: int = Field(1, ge=1)
     page_size: int = Field(20, ge=1, le=100)
-    keyword: str | None = Field(None, description="姓名或账号模糊")
-    dept_id: str | None = None
-    role_code: str | None = None
-    status: str | None = Field(None, description="active / disabled / locked")
+    keyword: Optional[str] = Field(None, description="姓名或账号模糊")
+    dept_id: Optional[str] = None
+    role_code: Optional[str] = None
+    status: Optional[str] = Field(None, description="active / disabled / locked")
 
 
 class UserListResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None
 
 
 class UserCreateRequest(BaseModel):
     username: str = Field(..., min_length=4, max_length=64, description="唯一")
     real_name: str = Field(..., min_length=1, max_length=64)
-    phone: str | None = None
-    email: str | None = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
     dept_id: str
     role_codes: List[str] = Field(..., min_length=1, description="至少 1 个")
-    init_password: str | None = Field(
+    init_password: Optional[str] = Field(
         None, description="初始口令：≥8 位且同时包含字母和数字；不传则系统生成"
     )
     force_change_pwd: bool = True
 
     @field_validator("init_password")
     @classmethod
-    def _check_password_strength(cls, v: str | None):
+    def _check_password_strength(cls, v: Optional[str]):
         """口令强度校验（M1 安全基线）：≥8 位，至少含字母和数字各一个。"""
         if v is None:
             return v
@@ -76,20 +76,20 @@ class UserCreateResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None
 
 
 class UserUpdateRequest(BaseModel):
-    real_name: str | None = None
-    phone: str | None = None
-    email: str | None = None
-    dept_id: str | None = None
-    role_codes: List[str] | None = None
-    status: str | None = Field(None, description="active / disabled / locked")
+    real_name: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    dept_id: Optional[str] = None
+    role_codes: Optional[List[str]] = None
+    status: Optional[str] = Field(None, description="active / disabled / locked")
 
 
 class UserUpdateResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: None = None
-    trace_id: str | None = None
+    trace_id: Optional[str] = None

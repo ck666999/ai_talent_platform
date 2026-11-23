@@ -10,13 +10,14 @@ from app.schemas.talent import ApiResponse
 from app.schemas.tag import TagCreateRequest, TagAdjustRequest
 from app.services.tag_service import TagService
 from app.services.talent_service import TalentService
+from typing import Optional
 
 router = APIRouter(tags=["M2 标签体系"])
 
 
 @router.get("/tags", summary="标签树（5 大类）")
 def get_tags(
-    categoryCode: str | None = Query(None),
+    categoryCode: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     user=Depends(require_perm("talent:read")),
 ):

@@ -8,6 +8,7 @@ from app.models.sys_permission import SysPermission
 from app.models.sys_role_perm import SysRolePerm
 from app.models.sys_data_scope import SysDataScope
 from app.exceptions import AppException
+from typing import Optional
 
 
 class RoleService:
@@ -18,7 +19,7 @@ class RoleService:
         self,
         page: int,
         page_size: int,
-        keyword: str | None = None,
+        keyword: Optional[str] = None,
     ) -> dict:
         """获取角色列表"""
         query = self.db.query(SysRole)

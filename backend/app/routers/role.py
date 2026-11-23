@@ -13,6 +13,7 @@ from app.schemas.role import (
     RolePermsResponse,
 )
 from app.core.deps import get_current_user, require_perm
+from typing import Optional
 
 router = APIRouter(prefix="/roles", tags=["角色管理"])
 
@@ -49,7 +50,7 @@ def get_role_detail(
 def list_roles(
     page: int = 1,
     page_size: int = 20,
-    keyword: str | None = None,
+    keyword: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user=Depends(require_perm("role:read")),
 ):

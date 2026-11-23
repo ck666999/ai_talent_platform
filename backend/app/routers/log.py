@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.services.log_service import LogService
 from app.schemas.log import LogListRequest, LogListResponse
 from app.core.deps import get_current_user, require_perm
+from typing import Optional
 
 router = APIRouter(prefix="/logs", tags=["操作日志"])
 
@@ -16,12 +17,12 @@ router = APIRouter(prefix="/logs", tags=["操作日志"])
 def list_logs(
     page: int = 1,
     page_size: int = 20,
-    start_at: str | None = None,
-    end_at: str | None = None,
-    user_id: str | None = None,
-    action: str | None = None,
-    module: str | None = None,
-    result: str | None = None,
+    start_at: Optional[str] = None,
+    end_at: Optional[str] = None,
+    user_id: Optional[str] = None,
+    action: Optional[str] = None,
+    module: Optional[str] = None,
+    result: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user=Depends(require_perm("log:read")),
 ):

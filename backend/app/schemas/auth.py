@@ -4,7 +4,7 @@ POST /auth/login, POST /auth/refresh, POST /auth/logout
 """
 from pydantic import BaseModel, Field
 from datetime import datetime
-from typing import Any
+from typing import Any, Optional
 
 
 class LoginRequest(BaseModel):
@@ -18,9 +18,9 @@ class LoginUserOut(BaseModel):
     username: str
     role_code: str
     role_name: str
-    dept_id: str | None = None
-    dept_name: str | None = None
-    data_scope: str | None = None
+    dept_id: Optional[str] = None
+    dept_name: Optional[str] = None
+    data_scope: Optional[str] = None
     perms: list[str] = []
 
     model_config = {"from_attributes": True}
@@ -30,7 +30,7 @@ class LoginResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None
 
 
 class RefreshRequest(BaseModel):
@@ -41,7 +41,7 @@ class RefreshResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None
 
 
 class LogoutRequest(BaseModel):
@@ -52,4 +52,4 @@ class LogoutResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: None = None
-    trace_id: str | None = None
+    trace_id: Optional[str] = None

@@ -320,7 +320,7 @@ def talent_qa(
 @router.post("/{profile_id}/invite", summary="创建/重发候选人 H5 邀请链接")
 def create_invite(
     profile_id: int,
-    payload: InviteCreateRequest | None = None,
+    payload: Optional[InviteCreateRequest] = None,
     db: Session = Depends(get_db),
     user=Depends(require_perm("talent:write")),
 ):

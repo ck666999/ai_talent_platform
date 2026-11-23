@@ -2,7 +2,7 @@
 M2 档案 Schema - 对应接口契约 2.4-2.8、2.12-2.14
 响应体 data 结构随角色动态裁剪，故用 dict 承载，避免 Pydantic 把「不存在的字段」补成 null
 """
-from typing import Optional, List
+from typing import Optional, List, Union
 from pydantic import BaseModel, Field
 
 
@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 class ApiResponse(BaseModel):
     code: int = 0
     message: str = "success"
-    data: Optional[dict | list] = None
+    data: Optional[Union[dict, list]] = None
     traceId: Optional[str] = None
 
 

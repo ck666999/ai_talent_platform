@@ -200,7 +200,7 @@ def recover_stuck_parse_tasks(db: Session) -> dict:
 
 LOG_RETENTION_DAYS = 365      # RTM R-005：操作日志留存 12 个月
 LOG_PURGE_BATCH = 5000        # 单批删除上限，防止一次清出超大事务
-_log_purge_last_date: str | None = None  # 进程内每日一次的朴素守卫（幂等，重复跑无害）
+_log_purge_last_date: Optional[str] = None  # 进程内每日一次的朴素守卫（幂等，重复跑无害）
 
 
 def purge_expired_logs(db: Session, force: bool = False) -> dict:

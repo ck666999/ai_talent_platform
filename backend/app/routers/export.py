@@ -16,6 +16,7 @@ from app.schemas.export import (
     ExportStatusResponse,
 )
 from app.core.deps import get_current_user, require_perm
+from typing import Optional
 
 router = APIRouter(prefix="/export", tags=["导出"])
 
@@ -46,7 +47,7 @@ def export_talent(
     req: TalentExportRequest,
     db: Session = Depends(get_db),
     current_user=Depends(require_perm("talent:read")),
-    idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """提交档案导出（异步），须带 confirmToken + Idempotency-Key。
     同一 Idempotency-Key 重复提交不会产生多条导出任务，直接返回首次结果。"""

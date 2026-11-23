@@ -14,11 +14,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.sys_idempotency import SysIdempotency
+from typing import Optional
 
 TTL_HOURS = 24
 
 
-def run_idempotent(db: Session, key: str | None, user_id: int | None, endpoint: str, fn):
+def run_idempotent(db: Session, key: Optional[str], user_id: Optional[int], endpoint: str, fn):
     """执行 fn()，同 key 重复调用直接返回首次结果。
 
     key 为空时不做幂等（保持原行为），fn 必须自己完成事务提交。

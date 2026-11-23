@@ -67,7 +67,7 @@ async def _scheduler_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    task: asyncio.Task | None = None
+    task: Optional[asyncio.Task] = None
     if settings.SCHEDULER_ENABLED:
         task = asyncio.create_task(_scheduler_loop())
         logger.info("M7 调度器已启动（间隔 %ss）", settings.SCHEDULER_INTERVAL_SEC)
@@ -134,6 +134,7 @@ app.include_router(h5.router, prefix="/api/v1")
 app.include_router(export.router, prefix="/api/v1")
 # 导出产物下载
 from app.routers import files as files_router
+from typing import Optional
 app.include_router(files_router.router, prefix="/api/v1")
 # M2 人才档案与画像
 app.include_router(talent.router, prefix="/api/v1")

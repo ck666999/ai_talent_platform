@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.sys_operation_log import SysOperationLog
 from app.models.sys_user import SysUser
 from sqlalchemy import func, desc
+from typing import Optional
 
 
 class LogService:
@@ -17,12 +18,12 @@ class LogService:
         self,
         page: int,
         page_size: int,
-        start_at: str | None = None,
-        end_at: str | None = None,
-        user_id: str | None = None,
-        action: str | None = None,
-        module: str | None = None,
-        result: str | None = None,
+        start_at: Optional[str] = None,
+        end_at: Optional[str] = None,
+        user_id: Optional[str] = None,
+        action: Optional[str] = None,
+        module: Optional[str] = None,
+        result: Optional[str] = None,
     ) -> dict:
         """操作日志查询"""
         query = self.db.query(SysOperationLog)

@@ -8,7 +8,7 @@ passlib 1.7.4 读取 bcrypt.__about__.__version__，在 bcrypt>=4.1 上抛 Attri
 也少一层版本耦合。bcrypt 只使用前 72 字节，超长口令按此截断。
 """
 from datetime import datetime, timedelta, timezone
-from typing import Any, Union
+from typing import Any, Optional, Union
 
 import bcrypt
 from jose import JWTError, jwt
@@ -39,7 +39,7 @@ def get_password_hash(password: str) -> str:
 
 
 def create_access_token(
-    subject: Union[str, Any], expires_delta: int | None = None, scope: str = "staff"
+    subject: Union[str, Any], expires_delta: Optional[int] = None, scope: str = "staff"
 ) -> str:
     """创建访问令牌（accessToken，默认 2 小时）。
     - scope="staff"：员工/管理端 token，sub=用户名
@@ -74,7 +74,7 @@ def create_refresh_token(subject: Union[str, Any]) -> str:
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-def decode_token(token: str) -> dict | None:
+def decode_token(token: str) -> Optional[dict]:
     """解码令牌，返回 payload 或 None"""
     try:
         return jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])

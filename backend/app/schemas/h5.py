@@ -3,6 +3,7 @@
 POST /h5/token
 """
 from pydantic import BaseModel, ConfigDict, Field
+from typing import Optional
 
 
 class H5TokenRequest(BaseModel):
@@ -27,12 +28,12 @@ class H5TokenResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None
 
 
 class ApiResponse(BaseModel):
     """与其它模块一致的统一响应体（候选人端也用同一外壳）"""
     code: int = 0
     message: str = "success"
-    data: dict | None = None
-    traceId: str | None = None
+    data: Optional[dict] = None
+    traceId: Optional[str] = None

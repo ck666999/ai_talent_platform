@@ -16,7 +16,7 @@ class ExportPrepareResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None
 
 
 class TalentExportRequest(BaseModel):
@@ -28,14 +28,14 @@ class TalentExportResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None
 
 
 class ExportStatusResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None
 
 
 class LogsExportRequest(BaseModel):
@@ -47,4 +47,4 @@ class LogsExportResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None

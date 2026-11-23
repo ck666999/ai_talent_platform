@@ -12,6 +12,7 @@ from app.schemas.user import (
 )
 from app.core.security import get_password_hash
 from app.exceptions import AppException
+from typing import Optional
 
 
 class UserService:
@@ -22,11 +23,11 @@ class UserService:
         self,
         page: int,
         page_size: int,
-        keyword: str | None = None,
-        dept_id: str | None = None,
-        role_code: str | None = None,
-        status: str | None = None,
-        current_user_id: int | None = None,
+        keyword: Optional[str] = None,
+        dept_id: Optional[str] = None,
+        role_code: Optional[str] = None,
+        status: Optional[str] = None,
+        current_user_id: Optional[int] = None,
     ) -> dict:
         """获取用户列表，带权限过滤"""
         query = self.db.query(SysUser).filter(SysUser.deleted_at.is_(None))

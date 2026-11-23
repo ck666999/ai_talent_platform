@@ -20,14 +20,14 @@ class RoleItem(BaseModel):
 class RoleListRequest(BaseModel):
     page: int = Field(1, ge=1)
     page_size: int = Field(20, ge=1, le=100)
-    keyword: str | None = None
+    keyword: Optional[str] = None
 
 
 class RoleListResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None
 
 
 class RolePermsRequest(BaseModel):
@@ -39,4 +39,4 @@ class RolePermsResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: dict
-    trace_id: str | None = None
+    trace_id: Optional[str] = None

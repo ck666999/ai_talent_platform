@@ -18,6 +18,7 @@ from app.core.security import (
 )
 from app.core.config import settings
 from app.exceptions import AppException
+from typing import Optional
 
 
 class AuthService:
@@ -28,7 +29,7 @@ class AuthService:
     MAX_FAIL_COUNT = 5
     LOCK_MINUTES = 15
 
-    def authenticate_user(self, username: str, password: str) -> SysUser | None:
+    def authenticate_user(self, username: str, password: str) -> Optional[SysUser]:
         """验证用户名密码，返回用户对象或 None。
         带失败计数与锁定：连续失败 5 次锁 15 分钟，成功登录清零。
         """
