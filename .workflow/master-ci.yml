@@ -1,6 +1,8 @@
 # ========================================================
 # Gitee Go 流水线（与 .github/workflows/ci.yml 对应的 Gitee 版）
 # 触发：push 到 master
+# 结构：stages 列表项直接平铺 name/steps（当前版解析器要求，
+#       旧版官方示例的 - stage: 嵌套写法会报 stages[0].steps 配置缺失）
 # 注意：
 #  1) Gitee Go 构建环境无 Docker/MySQL，test_db_services 的 6 个
 #     DB 用例会自动 skip（skipif 已验证：32 passed / 6 skipped）；
@@ -17,37 +19,34 @@ triggers:
       precise:
         - master
 stages:
-  - stage:
-      name: backend-test
-      displayName: 后端 pytest（无 DB 用例自动跳过）
-      strategy: naturally
-      steps:
-        - step: build@python
-          name: pytest_backend
-          displayName: 后端单元测试
-          pythonVersion: 3.9
-          commands:
-            - python3 -m pip install --upgrade pip
-            - pip3 config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
-            - pip3 install -r backend/requirements-dev.txt
-            - cd backend && python3 -m pytest
+  - name: backend-test
+    displayName: 后端 pytest（无 DB 用例自动跳过）
+    strategy: naturally
+    steps:
+      - step: build@python
+        name: pytest_backend
+        displayName: 后端单元测试
+        pythonVersion: 3.9
+        commands:
+          - python3 -m pip install --upgrade pip
+          - pip3 config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
+          - pip3 install -r backend/requirements-dev.txt
+          - cd backend && python3 -m pytest
 
-  - stage:
-      name: frontend-build
-      displayName: 前端构建（自装 Node 20）
-      strategy: naturally
-      steps:
-        - step: build@gcc
-          name: frontend_build
-          displayName: Vite 构建
-          gccVersion: 10.3
-          commands:
-            - cd frontend
-            - wget -q https://npmmirror.com/mirrors/node/v20.18.1/node-v20.18.1-linux-x64.tar.xz
-            - tar -xf node-v20.18.1-linux-x64.tar.xz
-            - export PATH=$PWD/node-v20.18.1-linux-x64/bin:$PATH
-            - node -v && npm -v
-            - npm config set registry https://registry.npmmirror.com
-            - npm install
-            - npm run build
-
+  - name: frontend-build
+    displayName: 前端构建（自装 Node 20）
+    strategy: naturally
+    steps:
+      - step: build@gcc
+        name: frontend_build
+        displayName: Vite 构建
+        gccVersion: 10.3
+        commands:
+          - cd frontend
+          - wget -q https://npmmirror.com/mirrors/node/v20.18.1/node-v20.18.1-linux-x64.tar.xz
+          - tar -xf node-v20.18.1-linux-x64.tar.xz
+          - export PATH=$PWD/node-v20.18.1-linux-x64/bin:$PATH
+          - node -v && npm -v
+          - npm config set registry https://registry.npmmirror.com
+          - npm install
+          - npm run build
