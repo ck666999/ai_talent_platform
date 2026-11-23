@@ -19,7 +19,7 @@ class CandidateInvite(Base):
     expires_at = Column(DateTime, nullable=False, index=True)
     used_at = Column(DateTime, nullable=True, comment="首次换取 accessToken 的时间")
     revoked_at = Column(DateTime, nullable=True)
-    access_count = Column(Integer, default=0, nullable=False, comment="防转发：同一链接多设备访问计数")
+    access_count = Column(Integer, default=0, nullable=False, comment="兑换次数：链接一次性，正常恒为 1")
     created_by = Column(Integer, nullable=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
 

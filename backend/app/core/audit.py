@@ -16,6 +16,7 @@ sys_operation_log，登录、改权限、导出、档案变更等关键动作都
 from __future__ import annotations
 
 import logging
+import time
 from typing import Optional
 
 from starlette.concurrency import run_in_threadpool
@@ -24,8 +25,38 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.core.security import decode_token
 from app.db.session import SessionLocal
 from app.models.sys_operation_log import SysOperationLog
+from app.models.sys_user import SysUser
 
 logger = logging.getLogger(__name__)
+
+# 员工 token 的 sub 是用户名（见 security.create_access_token），不是 id。
+# 每条日志都查一次库太浪费，这里做 60 秒的 username -> id 缓存。
+_UID_CACHE: dict[str, tuple[int, float]] = {}
+_UID_TTL = 60.0
+
+
+def _resolve_user_id(sub) -> Optional[int]:
+    """把 token 的 sub 解析成 sys_user.id；解析不出来返回 None。"""
+    if sub is None or sub == "":
+        return None
+    s = str(sub)
+    if s.isdigit():
+        return int(s)
+    now = time.time()
+    hit = _UID_CACHE.get(s)
+    if hit and now - hit[1] < _UID_TTL:
+        return hit[0]
+    db = SessionLocal()
+    try:
+        uid = db.query(SysUser.id).filter(SysUser.username == s).scalar()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("审计解析 user_id 失败(%s): %s", s, exc)
+        uid = None
+    finally:
+        db.close()
+    if uid:
+        _UID_CACHE[s] = (int(uid), now)
+    return int(uid) if uid else None
 
 # 路径前缀 → 模块号。按最长前缀匹配，避免 /talent/tags 被归到别的模块。
 MODULE_RULES = [
@@ -191,13 +222,23 @@ class AuditMiddleware(BaseHTTPMiddleware):
             if is_mutating or is_read_audit:
                 payload = decode_token(self._bearer(request)) or {}
                 sub = payload.get("sub")
+                scope = payload.get("scope") or "staff"
                 target_type, target_id = _target_of(path)
+                if scope == "candidate":
+                    # 候选人 token 的 sub 是 profile_id，不是 sys_user.id。
+                    # 直接当 user_id 记会把候选人操作算到某位员工头上（串号），
+                    # 这里置空并在 target 上标明主体是候选人档案。
+                    user_id = None
+                    target_type = "h5_candidate"
+                    target_id = int(sub) if sub and str(sub).isdigit() else target_id
+                else:
+                    user_id = _resolve_user_id(sub)
                 await run_in_threadpool(
                     write_audit,
                     action=_action_of(method, path),
                     module=_module_of(path),
                     result=_result_of(response.status_code),
-                    user_id=int(sub) if sub and str(sub).isdigit() else None,
+                    user_id=user_id,
                     target_type=target_type,
                     target_id=target_id,
                     ip=request.client.host if request.client else None,

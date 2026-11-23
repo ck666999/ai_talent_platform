@@ -49,23 +49,22 @@ class H5Service:
             raise AppException(status_code=401, detail="验证码错误", code="40103")
 
         # ---- 链接有效性 ----
+        # 契约 1.13：链接 7 天有效，首次换取成功后立即失效（used_at 置位）。
+        # 一次性本身就是最强的防转发手段，因此这里先按 token 找到记录，
+        # 再分别给出「已使用 / 已过期 / 已作废」的准确原因（都返回 40104，
+        # 但 message 不同，便于前端提示与客服排查）。
         token_hash = hashlib.sha256(invite_token.encode()).hexdigest()
         invite = (
             self.db.query(CandidateInvite)
-            .filter(
-                CandidateInvite.token_hash == token_hash,
-                CandidateInvite.used_at.is_(None),
-                CandidateInvite.revoked_at.is_(None),
-                CandidateInvite.expires_at > datetime.now(),
-            )
+            .filter(CandidateInvite.token_hash == token_hash)
             .first()
         )
-        if not invite:
-            raise AppException(
-                status_code=401,
-                detail="链接失效或过期",
-                code="40104",
-            )
+        if not invite or invite.revoked_at is not None:
+            raise AppException(status_code=401, detail="链接失效，请联系 HR 重新发送", code="40104")
+        if invite.used_at is not None:
+            raise AppException(status_code=401, detail="链接已被使用，请联系 HR 重新发送", code="40104")
+        if invite.expires_at <= datetime.now():
+            raise AppException(status_code=401, detail="链接已过期（7 天有效），请联系 HR 重新发送", code="40104")
 
         # ---- 手机号一致性 ----
         if invite.phone != phone:
@@ -75,9 +74,9 @@ class H5Service:
                 code="40102",
             )
 
-        # ---- 标记为已使用 ----
+        # ---- 标记为已使用（一次性：此后任何换取都会被拒）----
         invite.used_at = datetime.now()
-        invite.access_count += 1
+        invite.access_count += 1  # 兑换次数，正常恒为 1（一次性语义的留痕）
         self.db.commit()
 
         # ---- 姓名（档案可能已合并/删除，查不到就留空，不阻断换 token）----

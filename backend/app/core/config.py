@@ -111,3 +111,11 @@ def assert_production_ready() -> None:
         raise RuntimeError(
             "生产环境 CORS_ORIGINS 必须配置为具体域名白名单（逗号分隔），不允许通配 *"
         )
+
+    # 邀请链接直接用这个地址拼接：生产指向 localhost 意味着发给候选人的链接打不开
+    base = (settings.FRONTEND_BASE_URL or "").strip().lower()
+    if not base or "127.0.0.1" in base or "localhost" in base:
+        raise RuntimeError(
+            "生产环境 FRONTEND_BASE_URL 必须配置为对外可访问的域名"
+            "（当前为本地地址，发出去的候选人链接将无法打开）"
+        )

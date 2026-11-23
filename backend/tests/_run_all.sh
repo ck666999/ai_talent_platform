@@ -42,6 +42,8 @@ run kb kb_api_regression.py
 run bi bi_api_regression.py
 run system system_api_regression.py
 run audit audit_check.py
+# 候选人审计主体（user_id 不串号）+ 一次性链接提示
+run candaudit candidate_audit_check.py
 
 echo ""
 echo "================== 最终汇总 =================="
