@@ -220,3 +220,32 @@ export function askTalentQa(id: string, question: string) {
     { question }
   )
 }
+
+// ============================================================
+// M1 候选人 H5 邀请链接（接口契约 2.15）
+// ============================================================
+export interface InviteCreateData {
+  inviteId: string
+  /** 明文 token 只在本次响应出现一次，库中仅存 SHA256 */
+  inviteToken: string
+  inviteUrl: string
+  profileId: string
+  name: string
+  phone: string
+  /** fill_profile | upload_resume */
+  purpose: string
+  /** ISO 时间 */
+  expiresAt: string
+  validDays: number
+}
+
+/**
+ * 创建/重发候选人 H5 邀请链接。
+ * 重发即作废旧链接：同一档案所有未用/未撤/未过期链接立即失效。
+ */
+export function createInvite(id: string, purpose: string = 'fill_profile') {
+  return request.post<never, { code: number; message: string; data: InviteCreateData }>(
+    `/talent/${id}/invite`,
+    { purpose }
+  )
+}

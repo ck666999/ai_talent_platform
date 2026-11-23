@@ -33,6 +33,15 @@
               <el-tag size="small" effect="plain" type="info">
                 {{ p.subjectType === 'employee' ? '员工' : '候选人' }}
               </el-tag>
+              <el-button
+                v-if="canInvite"
+                size="small"
+                type="primary"
+                plain
+                @click="openInviteDialog"
+              >
+                发送 H5 邀请
+              </el-button>
             </div>
             <div class="sub t-sm t-tertiary">
               {{ p.work?.latestCompany || '—' }} · {{ p.work?.latestPosition || '—' }}
@@ -300,6 +309,67 @@
         </div>
       </div>
     </template>
+
+    <!-- H5 邀请弹窗（契约 2.15） -->
+    <el-dialog v-model="inviteVisible" title="发送 H5 邀请链接" width="520px" :close-on-click-modal="false">
+      <!-- 第一步：选择用途并确认 -->
+      <template v-if="!inviteResult">
+        <el-alert
+          type="info"
+          :closable="false"
+          show-icon
+          title="链接为一次性使用：候选人用手机号 + 验证码兑换后即失效；重发会立即作废所有旧链接。"
+          style="margin-bottom: 14px"
+        />
+        <div class="invite-form-row">
+          <span class="invite-label">邀请用途</span>
+          <el-radio-group v-model="invitePurpose">
+            <el-radio value="fill_profile">补全档案信息</el-radio>
+            <el-radio value="upload_resume">上传简历文件</el-radio>
+          </el-radio-group>
+        </div>
+        <div class="invite-form-row">
+          <span class="invite-label">绑定手机</span>
+          <span>{{ p?.basic?.phone || p?.basic?.phoneMasked || '（缺手机号，无法发送）' }}</span>
+        </div>
+        <div class="invite-form-row">
+          <span class="invite-label">有效期</span>
+          <span>7 天（过期自动失效）</span>
+        </div>
+      </template>
+
+      <!-- 第二步：展示一次性链接（明文只出现这一次） -->
+      <template v-else>
+        <el-alert
+          type="warning"
+          :closable="false"
+          show-icon
+          title="请立即复制并发送给候选人：明文链接仅本次显示，关闭弹窗后任何接口都无法再次查询。"
+          style="margin-bottom: 14px"
+        />
+        <div class="invite-link-row">
+          <el-input :model-value="inviteResult.inviteUrl" readonly />
+          <el-button type="primary" @click="copyInviteUrl">复制链接</el-button>
+        </div>
+        <dl class="kv invite-meta">
+          <div><dt>候选人</dt><dd>{{ inviteResult.name }}（{{ inviteResult.phone }}）</dd></div>
+          <div><dt>用途</dt><dd>{{ PURPOSE[inviteResult.purpose] || inviteResult.purpose }}</dd></div>
+          <div><dt>有效期至</dt><dd>{{ inviteResult.expiresAt.slice(0, 19).replace('T', ' ') }}</dd></div>
+        </dl>
+      </template>
+
+      <template #footer>
+        <template v-if="!inviteResult">
+          <el-button @click="inviteVisible = false">取消</el-button>
+          <el-button type="primary" :loading="inviting" :disabled="!profilePhone" @click="submitInvite">
+            {{ inviting ? '生成中…' : '生成邀请链接' }}
+          </el-button>
+        </template>
+        <template v-else>
+          <el-button type="primary" @click="closeInviteDialog">我已保存，关闭</el-button>
+        </template>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -308,7 +378,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
-import { askTalentQa, confirmFields, getTalent, getTalentHistory } from '@/api/talent'
+import { askTalentQa, confirmFields, createInvite, getTalent, getTalentHistory } from '@/api/talent'
+import type { InviteCreateData } from '@/api/talent'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -473,6 +544,54 @@ async function loadHistory(more = false) {
   } finally {
     historyLoading.value = false
   }
+}
+
+// ============================================================
+// H5 邀请（契约 2.15）：仅候选人 + talent:write；明文链接只显示一次
+// ============================================================
+const PURPOSE: Record<string, string> = {
+  fill_profile: '补全档案信息',
+  upload_resume: '上传简历文件',
+}
+
+const inviteVisible = ref(false)
+const invitePurpose = ref('fill_profile')
+const inviting = ref(false)
+const inviteResult = ref<InviteCreateData | null>(null)
+
+const canInvite = computed(() => canWrite.value && p.value?.subjectType === 'candidate')
+const profilePhone = computed(() => !!(p.value?.basic?.phone || p.value?.basic?.phoneMasked))
+
+function openInviteDialog() {
+  inviteResult.value = null
+  invitePurpose.value = 'fill_profile'
+  inviteVisible.value = true
+}
+
+async function submitInvite() {
+  inviting.value = true
+  try {
+    const res = await createInvite(route.params.id as string, invitePurpose.value)
+    inviteResult.value = res.data
+  } catch {
+    /* 拦截器已提示（如缺手机号、仅候选人等） */
+  } finally {
+    inviting.value = false
+  }
+}
+
+async function copyInviteUrl() {
+  try {
+    await navigator.clipboard.writeText(inviteResult.value!.inviteUrl)
+    ElMessage.success('链接已复制')
+  } catch {
+    ElMessage.warning('复制失败，请手动选中输入框内容复制')
+  }
+}
+
+function closeInviteDialog() {
+  inviteVisible.value = false
+  inviteResult.value = null
 }
 
 onMounted(() => {
@@ -801,6 +920,43 @@ onMounted(() => {
 .chg-more {
   text-align: center;
   padding-top: 8px;
+}
+
+/* H5 邀请弹窗 */
+.invite-form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: var(--font-sm);
+}
+.invite-label {
+  flex: 0 0 68px;
+  color: var(--text-tertiary);
+}
+.invite-link-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.invite-meta {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.invite-meta > div {
+  display: flex;
+  gap: 8px;
+  font-size: var(--font-sm);
+}
+.invite-meta dt {
+  flex: 0 0 68px;
+  color: var(--text-tertiary);
+}
+.invite-meta dd {
+  margin: 0;
+  color: var(--text-primary);
 }
 
 @media (max-width: 768px) {
