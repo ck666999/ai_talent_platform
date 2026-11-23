@@ -33,11 +33,22 @@ pytestmark = pytest.mark.skipif(not _db_available(), reason="MySQL(talent-mysql:
 # ============================================================
 # 日志留存清理（R-005）
 # ============================================================
-def _exec(sql):
+def _conn():
+    """与 _db_available() 同一套环境变量口径，避免探测通过但连接打偏端口。"""
     import pymysql
 
-    conn = pymysql.connect(host="127.0.0.1", port=3307, user="talent",
-                           password="talent_dev_pwd", database="talent_db", charset="utf8mb4")
+    return pymysql.connect(
+        host=os.getenv("MYSQL_HOST", "127.0.0.1"),
+        port=int(os.getenv("MYSQL_PORT", "3307")),
+        user=os.getenv("MYSQL_USER", "talent"),
+        password=os.getenv("MYSQL_PASSWORD", "talent_dev_pwd"),
+        database=os.getenv("MYSQL_DB", "talent_db"),
+        charset="utf8mb4",
+    )
+
+
+def _exec(sql):
+    conn = _conn()
     with conn.cursor() as cur:
         cur.execute(sql)
         conn.commit()
@@ -45,10 +56,7 @@ def _exec(sql):
 
 
 def _fetchone(sql):
-    import pymysql
-
-    conn = pymysql.connect(host="127.0.0.1", port=3307, user="talent",
-                           password="talent_dev_pwd", database="talent_db", charset="utf8mb4")
+    conn = _conn()
     with conn.cursor() as cur:
         cur.execute(sql)
         row = cur.fetchone()

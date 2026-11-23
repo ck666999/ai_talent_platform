@@ -1,0 +1,5 @@
+# 开发/测试依赖（CI 与本地跑 pytest 用）
+# 安装：pip install -r requirements-dev.txt
+-r requirements.txt
+
+pytest==8.0.2

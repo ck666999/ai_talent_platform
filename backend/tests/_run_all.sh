@@ -5,7 +5,7 @@
 # m6/m8 假设 2 岗位）。串在同一条数据链上跑会互相污染，所以每个模块跑前
 # 都重置一次基线，模块之间不共享副作用。
 cd "$(dirname "$0")/.." || exit 1
-PY="D:/anaconda/python.exe"   # 项目依赖（requests/pymysql）装在这个解释器里
+PY="${PY:-D:/anaconda/python.exe}"   # 本地默认 anaconda（requests/pymysql 在此）；CI 里 export PY=python
 PASS_LIST=""; FAIL_LIST=""
 
 run() {
@@ -31,6 +31,9 @@ run() {
 }
 
 run m2 m2_api_regression.py
+# H5 链路：invite 造链接 → upload 走解析管线（各自自带前置，互不依赖）
+run invite invite_api_check.py
+run h5 h5_upload_check.py
 run m5 m5_api_regression.py
 run m6 m6_api_regression.py
 run orch orch_api_regression.py
@@ -44,3 +47,10 @@ echo ""
 echo "================== 最终汇总 =================="
 echo "通过:$PASS_LIST"
 echo "失败:$FAIL_LIST"
+
+# CI 依赖退出码判定；本地交互式调用也会明显看到 FAILED
+if [ -n "$FAIL_LIST" ]; then
+  echo "FAILED"
+  exit 1
+fi
+echo "ALL PASS"
