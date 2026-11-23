@@ -1,0 +1,88 @@
+"""
+候选人临时链接路由 - 对应接口契约 1.13 / RTM R-006 R-007
+POST /h5/token          链接换 token（无需登录）
+GET  /h5/profile        候选人查看本人档案摘要（token 需 scope=candidate）
+POST /h5/upload         候选人自助上传简历（同一解析管线，回填本人档案）
+GET  /h5/upload/{id}    候选人轮询自己上传的解析进度
+
+候选人端与员工端鉴权完全隔离：候选 token 只能用 /h5/*，
+员工 token 也不能访问 /h5/*（scope 校验）。
+AppException 由全局异常处理器统一转成 {code, message, data} JSON。
+"""
+from typing import List
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, UploadFile
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+from app.core.deps import get_candidate_profile
+from app.services.h5_service import H5Service
+from app.schemas.h5 import H5TokenRequest, H5TokenResponse, ApiResponse
+
+router = APIRouter(prefix="/h5", tags=["候选人临时链接"])
+
+
+@router.post("/token", response_model=H5TokenResponse, summary="候选人链接换 token")
+def h5_token(
+    req: H5TokenRequest,
+    db: Session = Depends(get_db),
+):
+    """候选人用 HR 发送的临时链接换取访问 token。
+    权限：链接有效（无需登录）
+    失效/过期/手机不符/验证码错误 → HTTP 401（AppException 全局处理）
+    """
+    result = H5Service(db).exchange_token(
+        invite_token=req.invite_token,
+        phone=req.phone,
+        sms_code=req.sms_code,
+    )
+    return H5TokenResponse(code=0, message="success", data=result, trace_id=None)
+
+
+@router.get("/profile", summary="候选人查看本人档案摘要")
+def h5_profile(profile=Depends(get_candidate_profile)):
+    """候选人自查：只返回本人档案的摘要事实，手机号脱敏，不含身份证/薪资/住址。"""
+    phone = profile.phone or ""
+    return ApiResponse(code=0, data={
+        "profileId": str(profile.id),
+        "name": profile.name,
+        "phoneMasked": f"{phone[:3]}****{phone[-4:]}" if len(phone) >= 7 else "",
+        "status": profile.status,
+        "highestEdu": profile.highest_edu,
+        "major": profile.major,
+        "latestCompany": profile.latest_company,
+        "latestPosition": profile.latest_position,
+        "workYears": float(profile.work_years) if profile.work_years is not None else None,
+        "city": profile.city,
+        # 完整度字段名为 data_completeness；数据时效沿用 updated_at（与员工端详情口径一致）
+        "completeness": float(profile.data_completeness) if profile.data_completeness is not None else None,
+        "dataAsOf": profile.updated_at.isoformat() if profile.updated_at else None,
+    })
+
+
+@router.post("/upload", summary="候选人自助上传简历")
+def h5_upload(
+    background: BackgroundTasks,
+    files: List[UploadFile] = File(..., description="简历文件，单次 ≤3 个"),
+    profile=Depends(get_candidate_profile),
+    db: Session = Depends(get_db),
+):
+    """R-007 自助入口：走与 HR 批量导入同一 parser_service 管线。
+    解析结果只回填本人档案的空字段，不覆盖已有值，不新建档案。
+    格式/大小/空文件逐个校验，不合格的进 rejectedList 不中断其余文件。
+    """
+    data = H5Service(db).self_upload(profile, files, background)
+    return ApiResponse(code=0, data=data)
+
+
+@router.get("/upload/{task_id}", summary="候选人轮询本人上传的解析进度")
+def h5_upload_status(
+    task_id: int,
+    profile=Depends(get_candidate_profile),
+    db: Session = Depends(get_db),
+):
+    """只能查本人的任务；查他人的一律 404（不暴露存在性）。"""
+    data = H5Service(db).self_upload_status(profile, task_id)
+    return ApiResponse(code=0, data=data)
+
+

@@ -1,0 +1,121 @@
+/**
+ * M6 岗位与匹配 API - 接口契约 3.1-3.7
+ */
+import request from '@/api/index'
+
+export interface Position {
+  id: string
+  name: string
+  deptId: string | null
+  deptName: string | null
+  level: string | null
+  category: string
+  status: string
+  matchedCount: number
+  version: number
+  weightVersion: string
+  publishedAt: string | null
+  updatedAt: string | null
+}
+
+export interface MatchListItem {
+  matchId: string
+  profileId: string
+  name: string
+  city: string | null
+  latestCompany: string | null
+  highestEdu: string | null
+  workYears: number | null
+  gradeBand: 'high' | 'medium' | 'normal' | 'low'
+  shortfallCount: number
+  dataAsOf: string | null
+}
+
+export interface MatchDimension {
+  dimCode: string
+  dimName: string
+  actual: number
+  expect: number
+  minScore: number | null
+  weight: number
+  contribution: number
+  dataAsOf: string | null
+  dataAgeDays: number | null
+}
+
+export interface MatchDetail {
+  matchId: string
+  profileId: string
+  positionId: string
+  positionName: string
+  totalScore: number
+  gradeBand: string
+  hardGates: Array<{
+    item: string
+    required: string | null
+    actual: string | null
+    passed: boolean
+    note?: string | null
+  }>
+  dimensions: MatchDimension[]
+  skillBonus: number
+  shortfalls: Array<{ dimCode: string; dimName: string; delta: number; level: string }>
+  weightVersion: string
+  formula: string
+}
+
+export function listPositions(params?: { page?: number; pageSize?: number; status?: string; keyword?: string }) {
+  return request.get<never, { code: number; message: string; data: { list: Position[]; total: number } }>(
+    '/positions',
+    { params }
+  )
+}
+
+export function computeMatch(positionId: string) {
+  return request.post<never, { code: number; message: string; data: any }>('/match/compute', { positionId })
+}
+
+export function listMatches(
+  positionId: string,
+  params?: { page?: number; pageSize?: number; gradeBand?: string; sortBy?: string }
+) {
+  return request.get<
+    never,
+    {
+      code: number
+      message: string
+      data: {
+        list: MatchListItem[]
+        total: number
+        page: number
+        pageSize: number
+        excludedCount: number
+      }
+    }
+  >(`/match/${positionId}/list`, { params })
+}
+
+export function getMatchDetail(matchId: string) {
+  return request.get<never, { code: number; message: string; data: MatchDetail }>(
+    `/match/${matchId}/detail`
+  )
+}
+
+/** 缺口（self/team/org） */
+export function getGaps(params: { view: 'self' | 'team' | 'org'; profileId?: string; deptId?: string; positionId?: string }) {
+  return request.get<never, { code: number; message: string; data: Record<string, any> }>('/gaps', {
+    params,
+  })
+}
+
+/** 培训记录 */
+export function listTraining(params?: { page?: number; pageSize?: number; profileId?: string }) {
+  return request.get<never, { code: number; message: string; data: any }>('/training/records', { params })
+}
+
+export function confirmTraining(recordId: string, status: 'active' | 'revoked') {
+  return request.post<never, { code: number; message: string; data: any }>(
+    `/training/records/${recordId}/confirm`,
+    { status }
+  )
+}

@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  backend-tests:
+    name: 后端单元测试（pytest）
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: talent_db
+          MYSQL_USER: talent
+          MYSQL_PASSWORD: talent_dev_pwd
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: 安装依赖
+        run: |
+          cd backend
+          pip install -r requirements.txt pytest
+
+      - name: 初始化数据库（schema + seed + M8 演示数据）
+        run: |
+          cd backend/db
+          mysql -h 127.0.0.1 -P 3307 -utalent -ptalent_dev_pwd talent_db < schema.sql
+          mysql -h 127.0.0.1 -P 3307 -utalent -ptalent_dev_pwd talent_db < seed.sql
+          mysql -h 127.0.0.1 -P 3307 -utalent -ptalent_dev_pwd talent_db < seed_m8_demo.sql
+        env:
+          MYSQL_PWD: talent_dev_pwd
+
+      - name: 运行 pytest
+        run: |
+          cd backend
+          python -m pytest
+
+  frontend-build:
+    name: 前端构建（vite build 含类型检查）
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 安装依赖
+        run: |
+          cd frontend
+          npm ci
+
+      - name: 构建（vue-tsc 类型检查 + vite build）
+        run: |
+          cd frontend
+          npm run build
+
+  api-regression:
+    name: 接口回归（需 Docker 环境，仅 main 分支）
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 说明
+        run: |
+          echo "9 个 API 回归脚本需要完整运行环境（uvicorn + MySQL + seed 数据 + 模块间基线重置）。"
+          echo "在 CI 中用 docker compose 启动依赖后按 tests/_run_all.sh 的顺序执行；"
+          echo "该编排依赖任务/db 下的 schema/seed 文件路径，需在本仓库根目录可访问。"

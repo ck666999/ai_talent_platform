@@ -1,18 +1,38 @@
-# Build and Release Folders
-bin-debug/
-bin-release/
-[Oo]bj/
-[Bb]in/
+# 依赖
+node_modules/
+.pnp/
+.pnp.js
 
-# Other files and folders
-.settings/
+# 构建产物
+dist/
+dist-ssr/
+*.local
 
-# Executables
-*.swf
-*.air
-*.ipa
-*.apk
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
-# Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
-# should NOT be excluded as they contain compiler settings and other important
-# information for Eclipse / Flash Builder.
+# 环境与密钥（模板 .env.example 需保留）
+.env
+.env.*
+!.env.example
+
+# 运行时产物
+uploads/
+storage/
+logs/
+*.log
+nohup.out
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

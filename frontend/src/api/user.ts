@@ -1,0 +1,82 @@
+/**
+ * 用户管理 API - 对应接口契约 1.4-1.6
+ * GET /users, POST /users, PUT /users/{id}
+ */
+import request from '@/api/index'
+
+export interface UserItem {
+  id: string
+  username: string
+  real_name: string
+  phone: string | null
+  email: string | null
+  dept_id: string | null
+  dept_name: string | null
+  roles: Array<{ code: string; name: string }>
+  status: string
+  last_login_at: string | null
+}
+
+export interface UserListRequest {
+  page: number
+  page_size: number
+  keyword?: string
+  dept_id?: string
+  role_code?: string
+  status?: string
+}
+
+export interface UserListResponseData {
+  list: UserItem[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface UserCreateRequest {
+  username: string
+  real_name: string
+  phone?: string
+  email?: string
+  dept_id: string
+  role_codes: string[]
+  init_password?: string
+  force_change_pwd?: boolean
+}
+
+export interface UserCreateResponseData {
+  id: string
+  init_password: string
+}
+
+export interface UserUpdateRequest {
+  real_name?: string
+  phone?: string
+  email?: string
+  dept_id?: string
+  role_codes?: string[]
+  status?: string
+}
+
+/**
+ * 获取用户列表（后端契约参数为 snake_case）
+ */
+export function listUsers(params: UserListRequest) {
+  return request.get<never, { code: number; message: string; data: UserListResponseData; trace_id?: string }>('/users', {
+    params,
+  })
+}
+
+/**
+ * 新建用户
+ */
+export function createUser(data: UserCreateRequest) {
+  return request.post<never, { code: number; message: string; data: UserCreateResponseData; trace_id?: string }>('/users', data)
+}
+
+/**
+ * 编辑用户
+ */
+export function updateUser(userId: string | number, data: UserUpdateRequest) {
+  return request.put<never, { code: number; message: string; data: null; trace_id?: string }>(`/users/${userId}`, data)
+}
