@@ -1,13 +1,32 @@
 #!/usr/bin/env bash
-# Gitee Go 前端构建脚本（commands 只调 bash scripts/ci-frontend.sh，
-# 复杂逻辑放脚本内规避平台对 commands 中 $ 变量/长命令的解析问题）
+# Gitee Go frontend build script.
+# Image is CentOS 7.6 (glibc 2.17); official Node 18+ binaries need glibc >= 2.28,
+# so use the unofficial-builds glibc-217 variant (also runs on newer glibc).
+# Download MUST come from npmmirror (domestic): the foreign origin
+# unofficial-builds.nodejs.org hung the runner for 45min on build #11.
 set -e
 cd frontend
-# CentOS 7.6 image has glibc 2.17; official Node 18+ binaries need >= 2.28,
-# so use the unofficial-builds glibc-217 variant (also runs on newer glibc).
-wget -q -O node20.tar.gz https://unofficial-builds.nodejs.org/download/release/v20.18.1/node-v20.18.1-linux-x64-glibc-217.tar.gz
-tar -xzf node20.tar.gz
-export PATH=$PWD/node-v20.18.1-linux-x64/bin:$PATH
-echo "node: $(node -v), npm: $(npm -v)"
+
+NODE_TGZ="node-v20.18.1-linux-x64-glibc-217.tar.gz"
+MIRROR_URL="https://registry.npmmirror.com/-/binary/node-unofficial-builds/v20.18.1/${NODE_TGZ}"
+
+echo "STEP1 download start"
+# hard timeouts so a network hang fails fast instead of burning the job
+wget --timeout=60 --tries=2 --connect-timeout=15 -O "$NODE_TGZ" "$MIRROR_URL"
+ls -la "$NODE_TGZ"
+echo "STEP1 download done"
+
+echo "STEP2 extract"
+tar -xzf "$NODE_TGZ"
+echo "STEP2 extract done"
+
+export PATH="$PWD/node-v20.18.1-linux-x64/bin:$PATH"
+echo "STEP3 node check: $(node -v) npm: $(npm -v)"
+
+echo "STEP4 npm install start"
 npm install --registry=https://registry.npmmirror.com
+echo "STEP4 npm install done"
+
+echo "STEP5 vite build start"
 npm run build
+echo "STEP5 vite build done"
