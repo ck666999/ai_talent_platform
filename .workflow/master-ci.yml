@@ -37,12 +37,16 @@ stages:
           - cd backend && python3 -m pytest
 
   - name: frontend-build
-    displayName: 前端构建
+    displayName: frontend build (Node 20 glibc-217)
     strategy: naturally
     steps:
       - step: build@nodejs
         name: frontend_build
         displayName: Vite build
+        # nodeVersion must be a valid legacy value (14.16.0); the real build
+        # self-installs Node 20 glibc-217 build (CentOS 7.6 image = glibc 2.17,
+        # official Node 18+ binaries need glibc >= 2.28). See issue IKQ93J:
+        # YAML nodeVersion for new versions does not take effect.
         nodeVersion: 14.16.0
         commands:
-          - node -v && npm -v && pwd && ls
+          - cd frontend && wget -q -O node20.tar.gz https://unofficial-builds.nodejs.org/download/release/v20.18.1/node-v20.18.1-linux-x64-glibc-217.tar.gz && tar -xzf node20.tar.gz && export PATH=$PWD/node-v20.18.1-linux-x64/bin:$PATH && node -v && npm install --registry=https://registry.npmmirror.com && npm run build
