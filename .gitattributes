@@ -1,0 +1,3 @@
+# shell 脚本必须 LF（Gitee Go Linux runner 上 CRLF 会导致 bash 报错）
+*.sh text eol=lf
+*.yml text eol=lf
