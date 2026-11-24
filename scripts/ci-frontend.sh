@@ -1,26 +1,35 @@
 #!/usr/bin/env bash
 # Gitee Go frontend build script.
-# Image is CentOS 7.6 (glibc 2.17); official Node 18+ binaries need glibc >= 2.28,
-# so use the unofficial-builds glibc-217 variant (also runs on newer glibc).
-# Download MUST come from npmmirror (domestic): the foreign origin
-# unofficial-builds.nodejs.org hung the runner for 45min on build #11.
+# Runner image is ubuntu:plugin-24 (glibc 2.39) - official Node 20 linux-x64
+# binaries work directly. Downloads use npmmirror domestic CDN only.
+# Every step echoes a STEP marker so the build log shows exactly where it stops.
 set -e
 cd frontend
 
-NODE_TGZ="node-v20.18.1-linux-x64-glibc-217.tar.gz"
-MIRROR_URL="https://registry.npmmirror.com/-/binary/node-unofficial-builds/v20.18.1/${NODE_TGZ}"
+NODE_DIR="node-v20.18.1-linux-x64"
+TGZ="$NODE_DIR.tar.gz"
+URL1="https://registry.npmmirror.com/-/binary/node/v20.18.1/$TGZ"
+URL2="https://registry.npmmirror.com/-/binary/node-unofficial-builds/v20.18.1/${NODE_DIR}-glibc-217.tar.gz"
 
 echo "STEP1 download start"
-# hard timeouts so a network hang fails fast instead of burning the job
-wget --timeout=60 --tries=2 --connect-timeout=15 -O "$NODE_TGZ" "$MIRROR_URL"
-ls -la "$NODE_TGZ"
+rm -f "$TGZ"
+if command -v wget >/dev/null 2>&1; then
+  echo "tool: wget"
+  wget --connect-timeout=15 --timeout=60 --tries=2 -O "$TGZ" "$URL1" || \
+  wget --connect-timeout=15 --timeout=60 --tries=2 -O "$TGZ" "$URL2"
+else
+  echo "tool: curl"
+  curl -sSL --connect-timeout 15 --max-time 300 -o "$TGZ" "$URL1" || \
+  curl -sSL --connect-timeout 15 --max-time 300 -o "$TGZ" "$URL2"
+fi
+ls -la "$TGZ"
 echo "STEP1 download done"
 
-echo "STEP2 extract"
-tar -xzf "$NODE_TGZ"
+echo "STEP2 extract start"
+tar -xzf "$TGZ"
 echo "STEP2 extract done"
 
-export PATH="$PWD/node-v20.18.1-linux-x64/bin:$PATH"
+export PATH="$PWD/$NODE_DIR/bin:$PATH"
 echo "STEP3 node check: $(node -v) npm: $(npm -v)"
 
 echo "STEP4 npm install start"
