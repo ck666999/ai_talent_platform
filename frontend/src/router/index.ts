@@ -99,6 +99,13 @@ const routes: Array<RouteRecordRaw> = [
         meta: { requiresAuth: true, title: '任务编排', perm: 'orch:run' },
       },
       {
+        // 待办「去处理」跳转落地页：/orchestrate/tasks/{id} 自动打开该任务详情
+        path: 'orchestrate/tasks/:id',
+        name: 'OrchestrateTask',
+        component: () => import('@/views/orch/index.vue'),
+        meta: { requiresAuth: true, title: '任务编排', perm: 'orch:run' },
+      },
+      {
         path: 'system/users',
         name: 'SystemUsers',
         component: () => import('@/views/system/users.vue'),

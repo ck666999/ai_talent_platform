@@ -182,6 +182,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   cancelOrchTask,
@@ -393,6 +394,13 @@ async function doAct(action: 'confirm' | 'resume' | 'cancel') {
 }
 
 onMounted(reload)
+
+// 从待办「去处理」跳转而来（/orchestrate/tasks/{id}）时直接打开该任务详情
+const route = useRoute()
+onMounted(() => {
+  const id = route.params.id
+  if (typeof id === 'string' && id) openDetailById(id)
+})
 </script>
 
 <style scoped>

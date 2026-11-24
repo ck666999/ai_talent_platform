@@ -35,6 +35,8 @@ from app.models.exam_rating import ExamRating
 from app.models.exam_task import ExamTask
 from app.models.kb_miss_question import KbMissQuestion
 from app.models.orch_task import OrchTask
+from app.models.position_model import PositionModel
+from app.models.sys_dept import SysDept
 from app.models.sys_operation_log import SysOperationLog
 from app.models.talent_profile import TalentProfile
 from app.models.todo_item import TodoItem
@@ -444,40 +446,71 @@ class TodoService:
             ))
         return out
 
-    def _scan_confirm_task(self, ctx: PermContext) -> list[TodoDraft]:
-        """M7 编排：结果待确认（M7 未开发，表已就绪，数据来了即可生效）"""
-        q = (
-            self.db.query(OrchTask, TalentProfile)
-            .outerjoin(TalentProfile, TalentProfile.id == OrchTask.target_id)
-            .filter(OrchTask.status == "pending_confirm")
+    def _orch_target(self, task: OrchTask) -> tuple:
+        """按任务类型解释 target：T1→档案，T2→岗位，T3→部门（0=全公司）。
+        返回 (展示名, profile_id, dept_id)。T2 误当档案会让标题显示同名档案人名，
+        target_id 也常与岗位 id 撞号，必须按 type 区分。"""
+        if task.type == "recommend_package":
+            pos = (
+                self.db.query(PositionModel)
+                .filter(PositionModel.id == task.target_id)
+                .first()
+            )
+            if pos is None:
+                return f"岗位 {task.target_id}", None, None
+            return pos.name, None, int(pos.dept_id) if pos.dept_id else None
+        if task.type == "quarterly_review":
+            if not task.target_id:
+                return "全公司", None, None
+            dept = self.db.query(SysDept).filter(SysDept.id == task.target_id).first()
+            if dept is None:
+                return f"部门 {task.target_id}", None, None
+            return dept.name, None, int(dept.id)
+        prof = (
+            self.db.query(TalentProfile)
+            .filter(TalentProfile.id == task.target_id, TalentProfile.deleted_at.is_(None))
+            .first()
         )
-        q = self._scope_orch(q, ctx)
+        if prof is None:
+            return f"档案 {task.target_id}", None, None
+        return prof.name, int(prof.id), int(prof.dept_id) if prof.dept_id else None
+
+    def _orch_visible(self, ctx: PermContext, profile_id, dept_id) -> bool:
+        """编排待办的行级可见性：全公司 > 本部门 > 本人（与档案待办同口径）"""
+        if ctx.scope_type == "all":
+            return True
+        if ctx.scope_type == "dept":
+            return dept_id is not None and dept_id == ctx.dept_id
+        return profile_id is not None and profile_id == ctx.profile_id
+
+    def _scan_confirm_task(self, ctx: PermContext) -> list[TodoDraft]:
+        """M7 编排：结果待确认"""
+        q = self.db.query(OrchTask).filter(OrchTask.status == "pending_confirm")
         out = []
-        for t, prof in q.limit(SCAN_LIMIT).all():
-            name = prof.name if prof else f"对象 {t.target_id}"
+        for t in q.limit(SCAN_LIMIT).all():
+            name, profile_id, dept_id = self._orch_target(t)
+            if not self._orch_visible(ctx, profile_id, dept_id):
+                continue
             out.append(TodoDraft(
                 source="m7_orch",
                 biz_type="confirm_task",
                 biz_id=int(t.id),
                 title=f"编排结果待确认：{name}（{t.type}，任务号 {t.task_no}）",
-                profile_id=int(prof.id) if prof else None,
-                dept_id=int(prof.dept_id) if prof and prof.dept_id else None,
+                profile_id=profile_id,
+                dept_id=dept_id,
                 urgency=2,
                 due_at=(t.finished_at or t.created_at or datetime.now()) + timedelta(hours=24),
             ))
         return out
 
     def _scan_failed_task(self, ctx: PermContext) -> list[TodoDraft]:
-        """M7 编排：失败任务，立即标红（urgency=1 + due_at=现在）"""
-        q = (
-            self.db.query(OrchTask, TalentProfile)
-            .outerjoin(TalentProfile, TalentProfile.id == OrchTask.target_id)
-            .filter(OrchTask.status == "failed")
-        )
-        q = self._scope_orch(q, ctx)
+        """M7 编排：失败任务，立即标红（urgency=1 + due_at=失败发生时间）"""
+        q = self.db.query(OrchTask).filter(OrchTask.status == "failed")
         out = []
-        for t, prof in q.limit(SCAN_LIMIT).all():
-            name = prof.name if prof else f"对象 {t.target_id}"
+        for t in q.limit(SCAN_LIMIT).all():
+            name, profile_id, dept_id = self._orch_target(t)
+            if not self._orch_visible(ctx, profile_id, dept_id):
+                continue
             # due_at 用失败发生时间，不能用 now()：每次同步都刷新 now() 会让这条待办
             # 永远停在「今日」桶，逾期小时数也永远是 0——等于把最紧急的一类做成不出警。
             out.append(TodoDraft(
@@ -485,15 +518,15 @@ class TodoService:
                 biz_type="failed_task",
                 biz_id=int(t.id),
                 title=f"编排任务失败：{name}（节点 {t.failed_node or '未知'}）",
-                profile_id=int(prof.id) if prof else None,
-                dept_id=int(prof.dept_id) if prof and prof.dept_id else None,
+                profile_id=profile_id,
+                dept_id=dept_id,
                 urgency=1,
                 due_at=t.finished_at or t.created_at,
             ))
         return out
 
     def _scope_orch(self, q, ctx: PermContext):
-        """编排任务的 target 可能是档案也可能是岗位，档案型才做部门过滤"""
+        """（保留给其它编排查询使用；待办扫描已改用 _orch_target + _orch_visible）"""
         if ctx.scope_type == "all":
             return q
         if ctx.scope_type == "dept":
@@ -653,9 +686,10 @@ class TodoService:
         elif action == "confirm_rating":
             result["detail"] = self._do_confirm_rating(ctx, todo, payload)
         elif action == "confirm_orch":
+            # 编排待办是跳转型（BIZ_DEFS inline=False），确认动作在 M7 编排任务页完成
             raise AppException(
                 status_code=400,
-                detail="编排结果确认由 M7 提供，当前模块未上线",
+                detail="编排结果请在「任务编排」页确认（该待办需跳转处理）",
                 code="40001",
             )
         else:
