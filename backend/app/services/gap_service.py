@@ -202,6 +202,7 @@ class GapService:
         q = self.db.query(TalentProfile).filter(
             TalentProfile.deleted_at.is_(None),
             TalentProfile.status.in_(["active", "incomplete"]),
+            TalentProfile.leave_date.is_(None),
         )
         total = q.count()
 
@@ -211,6 +212,7 @@ class GapService:
         for (mid,) in self.db.query(TalentProfile.id).filter(
             TalentProfile.deleted_at.is_(None),
             TalentProfile.status.in_(["active", "incomplete"]),
+            TalentProfile.leave_date.is_(None),
         ).all():
             scores, _ = latest_ability(self.db, mid)
             if not scores:

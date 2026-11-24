@@ -13,10 +13,10 @@
     - 数据缺失时返回 available=false + reason，**不返回 0**——
       0 会被读成「真的是零」，缺数据与零值是两件事（同 M6 的能力分处理）。
 """
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core import cache
@@ -271,15 +271,24 @@ class WorkbenchService:
     # 卡片实现
     # ==========================================================
     def _employee_q(self):
+        # 在职 = 员工 + 活动状态 + 未离职（leave_date 非空即已离职，与 bi_service 口径一致）
         return self.db.query(TalentProfile).filter(
             TalentProfile.subject_type == "employee",
             TalentProfile.status.in_(("active", "incomplete")),
+            TalentProfile.leave_date.is_(None),
             TalentProfile.deleted_at.is_(None),
         )
 
     def _month_start(self) -> datetime:
         now = datetime.now()
         return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+
+    def _month_bounds(self) -> tuple:
+        """本月区间 [月初, 下月初)"""
+        now = datetime.now()
+        start = date(now.year, now.month, 1)
+        end = date(now.year + (1 if now.month == 12 else 0), (now.month % 12) + 1, 1)
+        return start, end
 
     def _card_headcount(self, ctx: PermContext) -> dict:
         q = self._employee_q()
@@ -305,26 +314,74 @@ class WorkbenchService:
                     "action": CARD_META["headcount"]["emptyAction"],
                 },
             }
+        # 净增 = 本月入职 - 本月离职（口径同 bi_service：hire_date/leave_date 落在本月）
+        month_start, month_end = self._month_bounds()
+        base_q = self.db.query(TalentProfile).filter(
+            TalentProfile.subject_type == "employee",
+            TalentProfile.deleted_at.is_(None),
+        )
+        base_q = apply_scope(base_q, TalentProfile, ctx)
+        onboarded = base_q.filter(
+            TalentProfile.hire_date >= month_start, TalentProfile.hire_date < month_end
+        ).count()
+        departed = base_q.filter(
+            TalentProfile.leave_date >= month_start, TalentProfile.leave_date < month_end
+        ).count()
+        has_leave_flow = (
+            self.db.query(func.count(TalentProfile.id))
+            .filter(TalentProfile.leave_date.isnot(None), TalentProfile.deleted_at.is_(None))
+            .scalar()
+        ) > 0
         return {
             "available": True,
             "value": total,
             "monthNew": month_new,
-            # 净增需要离职数据；M1 没有离职流程，故 netChange 置空并给出说明，
-            # 不能把「本月新增」直接当净增，那会在有离职的月份给出错误结论
-            "netChange": None,
+            "netChange": onboarded - departed if has_leave_flow else None,
             "candidateCount": cand,
-            "note": "净增需离职数据，当前未接入离职流程",
+            "note": None if has_leave_flow else "净增需离职数据，当前未接入离职流程",
         }
 
     def _card_attrition(self, ctx: PermContext) -> dict:
-        """流失率依赖离职记录，M1 未建离职流程 → 如实返回不可用"""
+        """本月流失率 = 本月离职 ÷ 期初在职（口径同 bi_service turnover_rate）。
+        全库无任何离职记录（离职流程未接入）时保持 unavailable，不返回 0。"""
+        has_leave_flow = (
+            self.db.query(func.count(TalentProfile.id))
+            .filter(TalentProfile.leave_date.isnot(None), TalentProfile.deleted_at.is_(None))
+            .scalar()
+        ) > 0
+        if not has_leave_flow:
+            return {
+                "available": False,
+                "reason": "尚未接入离职流程（M1 未建离职记录），无法计算流失率",
+                "emptyState": {
+                    "text": CARD_META["attrition"]["emptyText"],
+                    "action": CARD_META["attrition"]["emptyAction"],
+                },
+            }
+        month_start, month_end = self._month_bounds()
+        q = self.db.query(TalentProfile).filter(TalentProfile.deleted_at.is_(None))
+        q = apply_scope(q, TalentProfile, ctx)
+        departed = q.filter(
+            TalentProfile.leave_date >= month_start, TalentProfile.leave_date < month_end
+        ).count()
+        base = q.filter(
+            TalentProfile.hire_date < month_start,
+            or_(TalentProfile.leave_date.is_(None), TalentProfile.leave_date >= month_start),
+        ).count()
+        if base == 0:
+            return {
+                "available": False,
+                "reason": "期初在职人数为 0（无入职记录），无法计算流失率",
+                "emptyState": {
+                    "text": CARD_META["attrition"]["emptyText"],
+                    "action": CARD_META["attrition"]["emptyAction"],
+                },
+            }
         return {
-            "available": False,
-            "reason": "尚未接入离职流程（M1 未建离职记录），无法计算流失率",
-            "emptyState": {
-                "text": CARD_META["attrition"]["emptyText"],
-                "action": CARD_META["attrition"]["emptyAction"],
-            },
+            "available": True,
+            "value": round(departed / base * 100, 1),
+            "monthDeparted": departed,
+            "headcountAtStart": base,
         }
 
     def _card_gap_heatmap(self, ctx: PermContext) -> dict:
