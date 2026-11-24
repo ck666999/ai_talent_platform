@@ -199,6 +199,8 @@ async function doAsk() {
     if (res.data.data && res.data.data.length) {
       buildColumns(res.data.data[0])
     }
+    // 相同问题去重：移除旧条目，最新一次置顶（会话上限仍为 10）
+    history.value = history.value.filter((h) => h.question !== q)
     history.value.unshift({
       question: q,
       message: askResult.value.message || '',

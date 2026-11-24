@@ -113,7 +113,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { handleTodo, listTodos, type TodoItem, type TodoSummary } from '@/api/todo'
@@ -149,8 +149,8 @@ async function reload() {
   await load()
 }
 
-async function load() {
-  loading.value = true
+async function load(silent = false) {
+  if (!silent) loading.value = true
   try {
     const res = await listTodos({
       status: status.value,
@@ -220,6 +220,14 @@ async function onHandle(t: TodoItem) {
 }
 
 onMounted(load)
+
+// 与侧边栏角标同频轮询：待办池惰性同步会随时新增/关闭条目，
+// 列表若只在挂载时取数，会出现「角标 9、列表 7」的快照陈旧观感
+let pollTimer: number | undefined
+onMounted(() => {
+  pollTimer = window.setInterval(() => load(true), 60000)
+})
+onUnmounted(() => window.clearInterval(pollTimer))
 </script>
 
 <style scoped>
