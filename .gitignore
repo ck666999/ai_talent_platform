@@ -36,3 +36,6 @@ nohup.out
 .idea/
 .DS_Store
 Thumbs.db
+
+# milvus-lite 嵌入式数据文件
+backend/data/

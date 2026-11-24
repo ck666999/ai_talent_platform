@@ -38,8 +38,26 @@ class Settings(BaseSettings):
         )
 
     # ===== 向量数据库（Milvus）=====
+    # MILVUS_ENDPOINT 两种形态：
+    #   服务器模式：http://localhost:19530（MILVUS_HOST/PORT 保留兼容）
+    #   嵌入式模式（milvus-lite，Python>=3.10，本地开发/测试）：本地文件路径
+    MILVUS_ENDPOINT: str = "http://localhost:19530"
     MILVUS_HOST: str = "localhost"
     MILVUS_PORT: int = 19530
+    MILVUS_COLLECTION: str = "kb_chunks"
+    # 知识库向量检索开关：false=保持 MySQL LIKE 关键词降级模式（既有回归基线）
+    KB_VECTOR_SEARCH: bool = False
+    # 向量检索最低置信度（相似度过滤）：openai(语义模型) 用 0.6；
+    # hash 开发向量无语义能力，short query vs 长切片典型相似度 ~0.1-0.3，阈值须下调
+    VECTOR_MIN_SCORE_SEMANTIC: float = 0.6
+    VECTOR_MIN_SCORE_HASH: float = 0.05
+
+    # ===== Embedding（向量检索开启时生效）=====
+    # openai=调用 LLM_BASE_URL 的 /embeddings（生产，vLLM bge-m3）
+    # hash=开发用确定性 n-gram 哈希向量（无 GPU/模型也能端到端验证链路，禁用于生产）
+    EMBED_PROVIDER: str = "hash"
+    EMBED_DIM: int = 1024
+    EMBED_BATCH_SIZE: int = 32
 
     # ===== 缓存（Redis）=====
     REDIS_HOST: str = "localhost"

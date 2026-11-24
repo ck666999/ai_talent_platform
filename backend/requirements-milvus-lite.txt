@@ -1,0 +1,5 @@
+# 本地开发/测试用嵌入式 Milvus（milvus-lite）
+# 仅 Python >= 3.10 可安装（Gitee CI 的 3.9 环境不要安装本文件）。
+# 用法：pip install -r requirements-milvus-lite.txt
+# 并在 .env 设置 MILVUS_ENDPOINT=<本地文件路径>（如 ./data/milvus_kb.db）
+milvus-lite>=3.2,<4

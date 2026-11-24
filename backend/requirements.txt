@@ -14,3 +14,6 @@ python-dateutil==2.8.2
 # M2 解析与存储（可选：缺失时自动降级，不阻塞启动）
 pypdf==4.1.0
 minio==7.2.7
+
+# M3 知识库向量检索（Milvus 客户端；缺失时 kb 自动降级为 MySQL LIKE）
+pymilvus>=2.6,<3

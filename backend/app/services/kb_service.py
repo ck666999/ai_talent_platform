@@ -22,7 +22,10 @@ from typing import Optional
 from sqlalchemy import or_, func, desc
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.config import settings
+from app.core.embedding import EmbeddingClient
 from app.core.permission_context import PermContext
+from app.core.vector_store import vector_store
 from app.exceptions import AppException
 from app.models.kb_chunk import KbChunk
 from app.models.kb_doc_version import KbDocVersion
@@ -56,6 +59,7 @@ def _visible_levels(ctx: PermContext) -> list[str]:
 class KbService:
     def __init__(self, db: Session):
         self.db = db
+        self._embedder = EmbeddingClient()
 
     # ============================================================
     # 文档上传（30 POST /kb/docs）
@@ -172,11 +176,30 @@ class KbService:
             version.chunk_count = len(chunk_objs)
             version.status = "active"
             version.processed_at = datetime.now()
+
+            # 向量化写入 Milvus（失败不阻塞入库，保持 LIKE 降级模式可用）
+            doc = self.db.query(KbDocument).get(doc_id)
+            self._vectorize_chunks(doc_id, version_id, doc.access_level if doc else "internal", chunk_objs)
         else:
             version = self.db.query(KbDocVersion).get(version_id)
             version.status = "failed"
 
         self.db.commit()
+
+    def _vectorize_chunks(self, doc_id: int, version_id: int, access_level: str, chunk_objs) -> None:
+        """切片向量化并写入 Milvus。任何失败均静默降级（vector_id 留空）。"""
+        if not settings.KB_VECTOR_SEARCH:
+            return
+        try:
+            vectors = self._embedder.embed([c.content for c in chunk_objs])
+        except Exception as e:
+            print(f"[kb] embedding 失败，跳过向量化: {e}")
+            return
+        if len(vectors) != len(chunk_objs):
+            return
+        if vector_store.upsert_chunks(version_id, doc_id, access_level, vectors):
+            for seq, c in enumerate(chunk_objs):
+                c.vector_id = f"kb-{version_id}-{seq}"
 
     # ============================================================
     # 文档列表（31 GET /kb/docs）
@@ -279,6 +302,9 @@ class KbService:
         self.db.query(KbDocVersion).filter(KbDocVersion.doc_id == doc_id).update(
             {KbDocVersion.status: "archived"}, synchronize_session=False
         )
+        # 同步清理 Milvus 向量（best-effort，失败不影响下架）
+        if settings.KB_VECTOR_SEARCH:
+            vector_store.delete_by_doc(doc_id)
         self.db.commit()
         return {"id": str(doc.id), "status": "archived"}
 
@@ -344,37 +370,9 @@ class KbService:
         levels = _visible_levels(ctx)
         kw_like = f"%{q}%"
 
-        # 先按可见档级 + 关键词匹配召回切片
-        chunk_q = (
-            self.db.query(KbChunk)
-            .join(KbDocVersion, KbDocVersion.id == KbChunk.version_id)
-            .join(KbDocument, KbDocument.id == KbDocVersion.doc_id)
-            .filter(
-                KbDocVersion.status == "active",
-                KbDocument.status == "active",
-                KbDocument.deleted_at.is_(None),
-                KbDocument.access_level.in_(levels),
-                or_(
-                    KbChunk.content.like(kw_like),
-                    KbChunk.chapter_path.like(kw_like),
-                ),
-            )
-        )
+        # 向量检索优先（KB_VECTOR_SEARCH=true 且 Milvus/embedding 就绪），失败降级 LIKE
+        scored, retrieval_mode = self._retrieve(ctx, q, levels)
 
-        # 计算简单相关性：关键词在内容中出现的次数
-        rows = chunk_q.order_by(desc(KbChunk.seq)).limit(TOP_N * 3).all()
-
-        # 降级相关性评分：关键词命中次数 + 章节路径命中加权
-        scored = []
-        q_lower = q.lower()
-        for c in rows:
-            content_lower = (c.content or "").lower()
-            path_lower = (c.chapter_path or "").lower()
-            score = content_lower.count(q_lower) * 2 + path_lower.count(q_lower)
-            if score > 0:
-                scored.append((score, c))
-
-        scored.sort(key=lambda x: -x[0])
         top = scored[:TOP_N]
 
         # ---------- 置信度判定（低于阈值 → 未命中，不生成答案） ----------
@@ -421,7 +419,11 @@ class KbService:
         if conflict:
             answer += "\n\n注意：不同文档对此条款的表述存在不一致，建议咨询 HR 确认最终执行标准。"
 
-        confidence = min(0.95, 0.5 + 0.1 * len(top))
+        if retrieval_mode == "vector":
+            # 向量模式：置信度 = top1 余弦相似度（0~1，已过阈值）
+            confidence = min(0.99, top[0][0])
+        else:
+            confidence = min(0.95, 0.5 + 0.1 * len(top))
 
         # ---------- 写入 QA 日志 ----------
         cited_ids = ",".join(str(c.id) for _, c in top)
@@ -437,7 +439,81 @@ class KbService:
             "conflict": conflict,
             "guideToTalent": False,
             "confidence": float(confidence),
+            "retrieval": retrieval_mode,
         }
+
+    # ---------- 检索实现（向量优先，LIKE 降级） ----------
+
+    def _retrieve(self, ctx: PermContext, q: str, levels: list) -> tuple[list, str]:
+        """返回 [(score, chunk), ...] 与检索模式标识。
+
+        向量模式：embedding → Milvus 标量过滤（access_level）→ MySQL 按状态复核。
+        任一环节失败或 KB_VECTOR_SEARCH=false → 关键词模式（原 LIKE 实现）。
+        """
+        if settings.KB_VECTOR_SEARCH and self._embedder.healthy() and vector_store.available():
+            min_score = (
+                settings.VECTOR_MIN_SCORE_HASH
+                if self._embedder.provider == "hash"
+                else settings.VECTOR_MIN_SCORE_SEMANTIC
+            )
+            try:
+                qvec = self._embedder.embed_query(q)
+                hits = vector_store.search(qvec, levels, TOP_N * 3)
+                if hits:
+                    vec_ids = [h["id"] for h in hits]
+                    chunks = (
+                        self.db.query(KbChunk)
+                        .join(KbDocVersion, KbDocVersion.id == KbChunk.version_id)
+                        .join(KbDocument, KbDocument.id == KbDocVersion.doc_id)
+                        .filter(
+                            KbChunk.vector_id.in_(vec_ids),
+                            KbDocVersion.status == "active",
+                            KbDocument.status == "active",
+                            KbDocument.deleted_at.is_(None),
+                            KbDocument.access_level.in_(levels),
+                        )
+                        .all()
+                    )
+                    by_vid = {c.vector_id: c for c in chunks}
+                    # cosine 相似度天然 0~1，按相似度降序
+                    scored = [
+                        (h["score"], by_vid[h["id"]])
+                        for h in hits
+                        if h["id"] in by_vid and h["score"] >= min_score
+                    ]
+                    scored.sort(key=lambda x: -x[0])
+                    if scored:
+                        return scored, "vector"
+            except Exception as e:
+                print(f"[kb] 向量检索失败，降级关键词: {e}")
+
+        # 关键词模式（原实现）
+        chunk_q = (
+            self.db.query(KbChunk)
+            .join(KbDocVersion, KbDocVersion.id == KbChunk.version_id)
+            .join(KbDocument, KbDocument.id == KbDocVersion.doc_id)
+            .filter(
+                KbDocVersion.status == "active",
+                KbDocument.status == "active",
+                KbDocument.deleted_at.is_(None),
+                KbDocument.access_level.in_(levels),
+                or_(
+                    KbChunk.content.like(f"%{q}%"),
+                    KbChunk.chapter_path.like(f"%{q}%"),
+                ),
+            )
+        )
+        rows = chunk_q.order_by(desc(KbChunk.seq)).limit(TOP_N * 3).all()
+        q_lower = q.lower()
+        scored = []
+        for c in rows:
+            content_lower = (c.content or "").lower()
+            path_lower = (c.chapter_path or "").lower()
+            score = content_lower.count(q_lower) * 2 + path_lower.count(q_lower)
+            if score > 0:
+                scored.append((score, c))
+        scored.sort(key=lambda x: -x[0])
+        return scored, "keyword"
 
     # ---------- 私有辅助 ----------
 
