@@ -135,6 +135,10 @@
             <el-icon><Bell /></el-icon>
             <template #title>通知</template>
           </el-menu-item>
+          <el-menu-item v-if="userStore.hasPerm('auth:apply')" index="/approvals">
+            <el-icon><Key /></el-icon>
+            <template #title>权限审批</template>
+          </el-menu-item>
 
           <div class="menu-group">知识与决策</div>
           <el-menu-item v-if="userStore.hasPerm('kb:read')" index="/kb/docs">

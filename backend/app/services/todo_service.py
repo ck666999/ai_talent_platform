@@ -16,10 +16,10 @@
     5. **行级过滤在 SQL 层**：dept/profile 条件进 where，不靠接口参数。
 
 未接入的来源（如实标注，不造数据）：
-    - m1_perm：M1 只做了权限点校验，没有「权限申请单」表与审批流，
-      因此无数据源可派生。待 M1 补申请单后在本文件加一个扫描器即可。
     - m2_file/duplicate：M2 查重是「检测即决策」（talent_duplicate_log 落库时已带结果），
       不存在「待处理」状态，故无待办。疑似重复在 M2 查重页处理。
+    - （2026-11-24 更新）m1_perm 已接入：auth_application 审批流落地后，
+      pending 申请单派生 approve_auth 待办，原「未接入」提示移除。
 """
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -33,6 +33,9 @@ from app.core.permission_context import PermContext, apply_scope
 from app.exceptions import AppException
 from app.models.exam_rating import ExamRating
 from app.models.exam_task import ExamTask
+from app.models.auth_application import AuthApplication
+from app.models.sys_role import SysRole
+from app.models.sys_user import SysUser
 from app.models.kb_miss_question import KbMissQuestion
 from app.models.orch_task import OrchTask
 from app.models.position_model import PositionModel
@@ -71,12 +74,13 @@ BIZ_DEFS = [
     ("m6_match", "confirm_training", "training:confirm", True, "/training/{bizId}", False),
     ("m7_orch", "confirm_task", "orch:confirm", False, "/orchestrate/tasks/{bizId}", False),
     ("m7_orch", "failed_task", "orch:confirm", False, "/orchestrate/tasks/{bizId}", False),
+    # M1 审批流（2026-11-24 补）：pending 申请单 → 审批人待办；审批/驳回/撤销后 _close_stale 自动关闭
+    ("m1_perm", "approve_auth", "auth:approve", False, "/approvals", False),
 ]
 
 # 有权限但本期无数据源可派生的来源（前端据此显示"未接入"，而不是空白）
-NOT_CONNECTED = {
-    "m1_perm": "权限申请单与审批流未在 M1 实现，暂无数据源",
-}
+# m1_perm 已于 2026-11-24 接入（auth_application 审批流落地），移出本表
+NOT_CONNECTED: dict = {}
 
 BIZ_LABELS = {
     "fill_profile": "档案待补录",
@@ -88,6 +92,7 @@ BIZ_LABELS = {
     "confirm_training": "培训记录待确认",
     "confirm_task": "编排结果待确认",
     "failed_task": "编排任务失败",
+    "approve_auth": "权限申请待审批",
 }
 
 ACTION_OF = {
@@ -256,6 +261,36 @@ class TodoService:
         )
 
     # ---------- 扫描器 ----------
+    def _scan_approve_auth(self, ctx: PermContext) -> list[TodoDraft]:
+        """M1 权限审批：pending 申请单 → 审批人（auth:approve）待办。
+
+        due_at 用创建时间 +72h：申请积压超过 3 天标逾期提醒，不用 now()
+        （每次同步刷新 now() 会让这条待办永远停在「今日」桶，不出警）。
+        审批通过/驳回/撤销后 status != pending，_close_stale 按 biz_id 自动关闭。
+        """
+        rows = (
+            self.db.query(AuthApplication, SysUser, SysRole)
+            .join(SysUser, SysUser.id == AuthApplication.applicant_user_id)
+            .join(SysRole, SysRole.id == AuthApplication.request_role_id)
+            .filter(AuthApplication.status == "pending")
+            .order_by(AuthApplication.id.asc())
+            .limit(SCAN_LIMIT)
+            .all()
+        )
+        out = []
+        for a, user, role in rows:
+            out.append(TodoDraft(
+                source="m1_perm",
+                biz_type="approve_auth",
+                biz_id=int(a.id),
+                title=f"权限申请待审批：{user.real_name} 申请「{role.name}」",
+                profile_id=user.profile_id,
+                dept_id=user.dept_id,
+                urgency=2,
+                due_at=(a.created_at or datetime.now()) + timedelta(hours=72),
+            ))
+        return out
+
     def _scan_fill_profile(self, ctx: PermContext) -> list[TodoDraft]:
         """M2 档案：待补录（status=incomplete），超 24 小时标逾期"""
         q = self.db.query(TalentProfile).filter(

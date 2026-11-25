@@ -7,6 +7,7 @@ from app.models.sys_dept import SysDept
 from app.models.sys_user import SysUser
 from app.models.sys_role import SysRole
 from app.models.sys_user_role import SysUserRole
+from app.models.auth_application import AuthApplication
 from app.models.sys_permission import SysPermission
 from app.models.sys_role_perm import SysRolePerm
 from app.models.sys_data_scope import SysDataScope

@@ -32,6 +32,14 @@ const routes: Array<RouteRecordRaw> = [
         meta: { requiresAuth: true, title: '待办', perm: 'todo:read' },
       },
       {
+        // 权限审批页：路由级不设 perm——员工（auth:apply）也要能进来看自己的申请，
+        // 审批操作在页内按 auth:approve 与「非本人」双重判定显隐
+        path: 'approvals',
+        name: 'Approvals',
+        component: () => import('@/views/approvals/index.vue'),
+        meta: { requiresAuth: true, title: '权限审批' },
+      },
+      {
         path: 'talent',
         name: 'TalentList',
         component: () => import('@/views/talent/list.vue'),

@@ -52,3 +52,17 @@ UPDATE talent_profile
 SET field_confidence = JSON_OBJECT('latest_company', 0.62, 'latest_position', 0.58)
 WHERE id = 5 AND field_confidence IS NULL;
 
+
+-- ---------- M1 审批流演示：一条待审批的权限申请 ----------
+-- HR 专员李思申请晋升 HR 负责人：给 hrlead/admin 的待办池加一条「权限申请待审批」，
+-- 用于演示 m1_perm 来源待办与 /approvals 审批页闭环。
+-- 幂等：lisi_hr 已有同角色 pending 申请时跳过。
+INSERT INTO auth_application (tenant_id, applicant_user_id, request_role_id, reason, status)
+SELECT 1, u.id, r.id, '晋升后可统筹全公司档案治理与测评复核排班', 'pending'
+FROM sys_user u JOIN sys_role r ON r.code = 'hr_lead'
+WHERE u.username = 'lisi_hr'
+  AND NOT EXISTS (
+    SELECT 1 FROM auth_application a
+    WHERE a.applicant_user_id = u.id AND a.request_role_id = r.id AND a.status = 'pending'
+  )
+;

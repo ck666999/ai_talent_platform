@@ -31,6 +31,8 @@ run() {
 }
 
 run m2 m2_api_regression.py
+# M1 审批流：申请→待办→审批生效→驳回/撤销（自带清理，可重复执行）
+run m1auth m1_auth_regression.py
 # H5 链路：invite 造链接 → upload 走解析管线 → 幂等重试（各自自带前置，互不依赖）
 run invite invite_api_check.py
 run h5 h5_upload_check.py

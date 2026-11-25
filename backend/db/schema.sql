@@ -931,3 +931,25 @@ CREATE TABLE IF NOT EXISTS sys_idempotency (
   INDEX idx_idem_user (user_id),
   INDEX idx_idem_expire (expire_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='幂等键快照';
+
+-- ============================================================
+-- 2026-11-24 M1 补充：权限申请单与审批流（m1_perm 待办数据源）
+-- 状态机：pending -> approved | rejected（审批人）；pending -> cancelled（申请人撤销）
+-- 审批通过由服务层写 sys_user_role 生效（权限每请求实时查库，无需重登）
+-- ============================================================
+CREATE TABLE IF NOT EXISTS auth_application (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  tenant_id INT NOT NULL DEFAULT 1,
+  applicant_user_id INT NOT NULL COMMENT '申请人 sys_user.id',
+  request_role_id INT NOT NULL COMMENT '目标角色 sys_role.id',
+  reason VARCHAR(256) NOT NULL COMMENT '申请理由',
+  status VARCHAR(16) NOT NULL DEFAULT 'pending' COMMENT 'pending|approved|rejected|cancelled',
+  approver_user_id INT NULL COMMENT '审批人 sys_user.id',
+  opinion VARCHAR(256) NULL COMMENT '审批意见（驳回必填）',
+  decided_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_aa_tenant (tenant_id),
+  INDEX idx_aa_status (status),
+  INDEX idx_aa_applicant (applicant_user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='权限申请单（M1 审批流）';

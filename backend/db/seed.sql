@@ -116,6 +116,9 @@ INSERT IGNORE INTO sys_permission (code, name, module, type) VALUES
   ('dept:read','查看组织架构','m1','action'),
   ('dept:write','维护组织架构','m1','action'),
   ('log:read','查看操作日志','m1','action'),
+  -- M1 审批流（2026-11-24 补）：申请单是 m8 待办池 m1_perm 来源的数据源
+  ('auth:apply','提交权限申请','m1','action'),
+  ('auth:approve','审批权限申请','m1','action'),
   ('log:export','导出操作日志','m1','action'),
   -- 数据与字段权限（M1/M2）
   ('talent:cross_dept','跨部门档案浏览','m2','data'),
@@ -188,7 +191,9 @@ WHERE r.code = 'hr_specialist'
                  'kb:read','kb:ask','bi:ask','todo:read','search:global','notice:config',
                  -- v1.3 修正（M7 开发）：契约写「创建编排任务 HR 专员+」，
                  -- 但原权限集里没有 orch:run，导致 HR 专员连创建入口都打不开
-                 'orch:run','orch:confirm')
+                 'orch:run','orch:confirm',
+                 -- v1.4（M1 审批流）：专员可提交权限申请
+                 'auth:apply')
 ;
 
 -- 业务负责人：档案只读（本部门）、岗位、匹配、缺口、培训确认
@@ -199,7 +204,9 @@ SELECT r.id, p.id FROM sys_role r CROSS JOIN sys_permission p
 WHERE r.code = 'biz_lead'
   AND p.code IN ('talent:read','position:read','position:write','match:compute',
                  'gap:read','training:read','training:confirm','orch:confirm','orch:run','todo:read',
-                 'search:global','kb:ask','bi:ask')
+                 'search:global','kb:ask','bi:ask',
+                 -- v1.4（M1 审批流）：业务负责人可提交权限申请
+                 'auth:apply')
 ;
 
 -- 员工：只看自己（靠数据范围 self），问答与待办
@@ -211,7 +218,9 @@ SELECT r.id, p.id FROM sys_role r CROSS JOIN sys_permission p
 WHERE r.code = 'employee'
   AND p.code IN ('talent:read','talent:field_self',
                  'exam:take','position:read','gap:read','training:read','training:self',
-                 'kb:ask','todo:read','notice:config','search:global')
+                 'kb:ask','todo:read','notice:config','search:global',
+                 -- v1.4（M1 审批流）：员工可提交权限申请
+                 'auth:apply')
 ;
 
 -- ============================================================

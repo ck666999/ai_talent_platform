@@ -152,6 +152,9 @@ app.include_router(kb.router, prefix="/api/v1")
 app.include_router(bi.router, prefix="/api/v1")
 # M7 多智能体编排
 app.include_router(orch.router, prefix="/api/v1")
+# M1 权限审批流（申请单）
+from app.routers import auth_application
+app.include_router(auth_application.router, prefix="/api/v1")
 
 
 @app.get("/health", summary="健康检查")
