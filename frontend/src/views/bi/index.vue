@@ -5,113 +5,98 @@
       <div class="t-xs t-tertiary">自然语言提问，基于预置指标口径返回表格与图表</div>
     </div>
 
-    <div class="cols">
-      <!-- 左侧：指标清单 -->
-      <div class="card metrics-card">
-        <div class="card-head"><span class="card-title">预置指标</span></div>
-        <div class="card-body metrics-body">
-          <div v-for="g in metricGroups" :key="g.groupCode" class="metric-group">
-            <div class="group-title">{{ groupLabel(g.groupCode) }}</div>
-            <div class="metric-items">
-              <div
-                v-for="m in g.metrics"
-                :key="m.code"
-                class="metric-item"
-                :class="{ active: selectedMetric?.code === m.code }"
-                @click="selectMetric(m)"
-              >
-                <span class="metric-name">{{ m.name }}</span>
-                <span class="metric-scope t-xs t-tertiary">{{ scopeLabel(m.visibleScope) }}</span>
-              </div>
-            </div>
+    <!-- ① 预置指标带：点击填入输入框，可组合 -->
+    <div class="card metric-band">
+      <div class="card-body metric-band-body">
+        <div v-for="g in metricGroups" :key="g.groupCode" class="band-row">
+          <span class="band-label">{{ groupLabel(g.groupCode) }}</span>
+          <div class="band-chips">
+            <span
+              v-for="m in g.metrics"
+              :key="m.code"
+              class="metric-chip"
+              :class="{ active: selectedMetric?.code === m.code }"
+              :title="'适用范围：' + scopeLabel(m.visibleScope)"
+              @click="clickMetric(m)"
+            >{{ m.name }}</span>
           </div>
-          <div v-if="metricGroups.length === 0" class="t-xs t-tertiary">暂无可见指标</div>
+        </div>
+        <div v-if="metricGroups.length === 0" class="t-xs t-tertiary">暂无可见指标</div>
+      </div>
+    </div>
+
+    <!-- ② 提问区：首屏主视觉 -->
+    <div class="card ask-card">
+      <div class="card-body">
+        <el-input
+          v-model="question"
+          type="textarea"
+          :rows="3"
+          placeholder="例如：在职人数、本月流失率、学历分布（可点击上方指标直接填入）"
+          @keyup.enter="doAsk"
+        />
+        <div class="ask-actions">
+          <span class="t-xs t-tertiary hint-text">一次一问，支持追问（最近3轮上下文）</span>
+          <el-button @click="clearQuestion">清空</el-button>
+          <el-button type="primary" :loading="asking" @click="doAsk">提问</el-button>
         </div>
       </div>
+    </div>
 
-      <!-- 中间：问数与结果 -->
-      <div class="ask-card">
-        <div class="card-head">
-          <span class="card-title">提问</span>
-          <div class="t-xs t-tertiary">一次一问，支持追问（最近3轮上下文）</div>
+    <!-- ③ 结果区：全宽承载 -->
+    <div v-if="askResult" class="card result-card">
+      <div class="card-body">
+        <div class="result-head">
+          <span class="result-title">{{ askResult.metricName || '问数结果' }}</span>
+          <span v-if="askResult.refused" class="refuse-badge">已拒答</span>
         </div>
-        <div class="card-body">
-          <el-input
-            v-model="question"
-            type="textarea"
-            :rows="3"
-            placeholder="例如：在职人数、本月流失率、学历分布"
-            @keyup.enter="doAsk"
-          />
-          <div class="ask-actions">
-            <el-button type="primary" :loading="asking" @click="doAsk">提问</el-button>
-            <el-button @click="clearQuestion">清空</el-button>
+
+        <!-- 拒答提示 -->
+        <div v-if="askResult.refused" class="refuse-block">
+          <el-icon :size="20"><WarningFilled /></el-icon>
+          <span>{{ askResult.message || '无法回答' }}</span>
+          <el-button v-if="askResult.metricCode" size="small" @click="useMetricByCode(askResult.metricCode)">查看该指标口径</el-button>
+        </div>
+
+        <!-- 表格结果 -->
+        <div v-else-if="askResult.data && askResult.data.length" class="result-table-wrap">
+          <div class="table-scroll">
+            <el-table :data="askResult.data" style="width: 100%" size="small">
+              <el-table-column
+                v-for="(col, idx) in tableColumns"
+                :key="idx"
+                :prop="col.prop"
+                :label="col.label"
+                :width="col.width"
+                :align="col.numeric ? 'right' : 'left'"
+              />
+            </el-table>
           </div>
-
-          <!-- 快捷指标 -->
-          <div v-if="selectedMetric" class="quick-chip">
-            <span class="t-xs t-tertiary">快捷：</span>
-            <el-tag size="small" type="primary" @click="useMetric(selectedMetric)">{{ selectedMetric.name }}</el-tag>
+          <div class="result-meta t-xs t-tertiary">
+            行数：{{ askResult.rowCount }} · 耗时：{{ askResult.latencyMs }}ms ·
+            {{ askResult.groupBy ? '分组查询' : '标量查询' }}
           </div>
+        </div>
 
-          <!-- 结果区 -->
-          <div v-if="askResult" class="result-area">
-            <div class="result-head">
-              <span class="result-title">{{ askResult.metricName || '问数结果' }}</span>
-              <span v-if="askResult.refused" class="refuse-badge">已拒答</span>
-            </div>
-
-            <!-- 拒答提示 -->
-            <div v-if="askResult.refused" class="refuse-block">
-              <el-icon :size="20"><WarningFilled /></el-icon>
-              <span>{{ askResult.message || '无法回答' }}</span>
-              <el-button v-if="askResult.metricCode" size="small" @click="useMetricByCode(askResult.metricCode)">查看该指标口径</el-button>
-            </div>
-
-            <!-- 表格结果 -->
-            <div v-else-if="askResult.data && askResult.data.length" class="result-table-wrap">
-              <div class="table-scroll">
-                <el-table :data="askResult.data" style="width: 100%" size="small">
-                  <el-table-column
-                    v-for="(col, idx) in tableColumns"
-                    :key="idx"
-                    :prop="col.prop"
-                    :label="col.label"
-                    :width="col.width"
-                  />
-                </el-table>
-              </div>
-              <div class="result-meta t-xs t-tertiary">
-                行数：{{ askResult.rowCount }} · 耗时：{{ askResult.latencyMs }}ms ·
-                {{ askResult.groupBy ? '分组查询' : '标量查询' }}
-              </div>
-            </div>
-
-            <!-- 空结果 -->
-            <div v-else-if="!askResult.refused" class="empty-block">
-              <el-icon :size="24"><ChatLineRound /></el-icon>
-              <div>暂无结果</div>
-            </div>
-          </div>
-
-          <!-- 问数历史 -->
-          <div v-if="history.length" class="history-area">
-            <div class="history-title">本次会话</div>
-            <div class="history-list">
-              <div
-                v-for="(h, i) in history"
-                :key="i"
-                class="history-item"
-                :class="{ refused: h.refused }"
-                @click="reask(h.question)"
-              >
-                <div class="history-q">{{ h.question }}</div>
-                <div class="history-a t-xs t-secondary">{{ truncate(h.message || '', 60) }}</div>
-              </div>
-            </div>
-          </div>
+        <!-- 空结果 -->
+        <div v-else-if="!askResult.refused" class="empty-block">
+          <el-icon :size="24"><ChatLineRound /></el-icon>
+          <div>暂无结果</div>
         </div>
       </div>
+    </div>
+
+    <!-- 问数历史：紧凑 chip 行，点击重问 -->
+    <div v-if="history.length" class="history-bar">
+      <span class="t-xs t-tertiary">本次会话：</span>
+      <span
+        v-for="(h, i) in history"
+        :key="i"
+        class="history-chip"
+        :class="{ refused: h.refused }"
+        :title="(h.message || '') + '（点击重新提问）'"
+        @click="reask(h.question)"
+      >{{ truncate(h.question, 18) }}</span>
     </div>
   </div>
 </template>
@@ -154,6 +139,8 @@ const scopeLabel = (s: string) => {
   return s.split(',').map(x => SCOPE_LABELS[x.trim()] || x).join('、')
 }
 
+const NUMERIC_HINTS = ['率', '数', '比', '分', '额', '占比', '周期', 'count', 'rate', 'avg', 'sum']
+
 const tableColumns = ref<any[]>([])
 
 async function loadMetrics() {
@@ -166,9 +153,15 @@ async function loadMetrics() {
   }
 }
 
-function selectMetric(m: BiMetric) {
+// 指标 chip 点击：追加填入（不清空已输入内容），支持组合提问
+function clickMetric(m: BiMetric) {
   selectedMetric.value = m
-  question.value = m.name
+  const q = question.value.trim()
+  if (q.includes(m.name)) {
+    question.value = q
+    return
+  }
+  question.value = q ? `${q.replace(/[，,、\s]+$/, '')}和${m.name}` : m.name
 }
 
 async function useMetric(m: BiMetric) {
@@ -217,7 +210,8 @@ async function doAsk() {
 function buildColumns(firstRow: any) {
   const cols: any[] = []
   for (const key of Object.keys(firstRow)) {
-    cols.push({ prop: key, label: key, width: key.length * 14 + 60 })
+    const numeric = typeof firstRow[key] === 'number' || NUMERIC_HINTS.some((h) => key.includes(h))
+    cols.push({ prop: key, label: key, width: key.length * 14 + 60, numeric })
   }
   tableColumns.value = cols
 }
@@ -255,105 +249,72 @@ onMounted(loadMetrics)
   font-size: var(--font-xl);
   font-weight: 600;
 }
-.cols {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-}
-@media (max-width: 1000px) {
-  .cols {
-    grid-template-columns: 1fr;
-  }
-}
 
-/* 指标清单 */
-.metrics-body {
+/* ① 指标带：分组名与 chips 基线对齐，分组间 12px */
+.metric-band-body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
-.metric-group {
-  margin-bottom: 6px;
+.band-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
 }
-.group-title {
+.band-label {
+  flex: 0 0 64px;
   font-size: var(--font-xs);
-  font-weight: 600;
   color: var(--text-tertiary);
-  padding: 6px 12px;
-  background: var(--bg-hover);
-  border-radius: var(--radius-sm);
+  text-align: right;
 }
-.metric-items {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-  padding: 4px 12px 8px;
-}
-.metric-item {
+.band-chips {
   display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  align-items: flex-start;
-  padding: 8px 10px;
-  border: 1px solid var(--border-base);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  font-size: var(--font-sm);
-  color: var(--text-secondary);
-  background: #fff;
-  transition: all var(--dur-fast) ease;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
 }
-.metric-item:hover {
-  border-color: var(--color-primary-border);
+.metric-chip {
+  display: inline-block;
+  padding: 4px 14px;
+  border: 1px solid var(--color-primary-border);
+  background: var(--color-primary-light);
   color: var(--color-primary);
-  box-shadow: var(--shadow-card);
+  border-radius: 999px;
+  font-size: var(--font-sm);
+  cursor: pointer;
+  transition: all var(--dur-fast) ease;
+  white-space: nowrap;
 }
-.metric-item.active {
+.metric-chip:hover {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: #fff;
 }
-.metric-item.active .metric-scope {
-  color: rgba(255, 255, 255, 0.8);
-}
-.metric-name {
+.metric-chip.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
   font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.metric-scope {
-  font-size: 10px;
-  opacity: 0.85;
-  margin-top: 4px;
-  overflow-wrap: anywhere;
 }
 
-/* 问数卡 */
+/* ② 提问区：主视觉，按钮右对齐与输入框右缘对齐 */
 .ask-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.el-input__textarea {
-  font-size: var(--font-sm);
+  margin-top: 12px;
 }
 .ask-actions {
   display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  margin-top: 6px;
-}
-.quick-chip {
   margin-top: 8px;
-  padding: 6px 12px;
-  background: var(--color-primary-light);
-  border-radius: var(--radius-md);
-  font-size: var(--font-xs);
-  color: var(--color-primary);
+}
+.hint-text {
+  margin-right: auto;
 }
 
-/* 结果区 */
-.result-area {
-  margin-top: 10px;
+/* ③ 结果区：全宽 */
+.result-card {
+  margin-top: 16px;
 }
 .result-head {
   display: flex;
@@ -384,57 +345,51 @@ onMounted(loadMetrics)
   color: #991b1b;
   font-size: var(--font-sm);
 }
-.refuse-block el-button {
-  font-size: var(--font-xs);
-}
 .result-table-wrap {
   margin-top: 8px;
 }
 .result-meta {
   margin-top: 6px;
+  font-variant-numeric: tabular-nums;
 }
 
-/* 历史 */
-.history-area {
-  margin-top: 12px;
-  border-top: 1px solid var(--border-light);
-  padding-top: 10px;
-}
-.history-title {
-  font-size: var(--font-sm);
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 6px;
-}
-.history-list {
+/* 历史：紧凑 chip 行 */
+.history-bar {
+  margin-top: 16px;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.history-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 12px;
+.history-chip {
+  display: inline-block;
+  padding: 3px 12px;
   border: 1px solid var(--border-base);
-  border-radius: var(--radius-md);
+  border-radius: 999px;
+  background: #fff;
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
   cursor: pointer;
-  font-size: var(--font-sm);
+  transition: all var(--dur-fast) ease;
 }
-.history-item:hover {
-  background: #fcfcfd;
+.history-chip:hover {
+  border-color: var(--color-primary-border);
+  color: var(--color-primary);
+  background: var(--color-primary-light);
 }
-.history-item.refused {
+.history-chip.refused {
   border-left: 3px solid var(--color-danger);
   opacity: 0.85;
 }
-.history-q {
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.history-a {
+
+.empty-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   color: var(--text-tertiary);
-  white-space: pre-wrap;
+  padding: 24px 0;
 }
 
 @media (max-width: 768px) {
@@ -445,9 +400,12 @@ onMounted(loadMetrics)
     flex-direction: column;
     gap: var(--space-2);
   }
-  .page-actions {
-    width: 100%;
-    justify-content: flex-end;
+  .band-row {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .band-label {
+    text-align: left;
   }
 }
 </style>

@@ -2,7 +2,7 @@
   <div class="page">
     <div class="page-head">
       <h2 class="page-title">岗位匹配</h2>
-      <div class="t-xs t-tertiary">总分 = 能力分 × 0.9 + 技能加分，封顶 100</div>
+      <div class="t-xs t-tertiary">左侧选择岗位，右侧查看候选人匹配结果</div>
     </div>
 
     <div class="cols">
@@ -61,6 +61,10 @@
         </div>
 
         <template v-else>
+          <!-- 口径说明：降级为表格上方说明行，不与"重新计算"按钮争注意力 -->
+          <div class="rule-note t-xs t-tertiary">
+            口径：总分 = 能力分 × 0.9 + 技能加分，封顶 100 · 缺口项 0 = 无硬性技能缺口
+          </div>
           <div class="table-scroll table-scroll--wide">
             <el-table
               v-loading="matchLoading"
@@ -78,9 +82,9 @@
                   <span class="band" :class="row.gradeBand">{{ BAND[row.gradeBand] || row.gradeBand }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="缺口项" width="90">
+              <el-table-column label="缺口项" width="90" align="center">
                 <template #default="{ row }">
-                  <span :class="{ 't-danger': row.shortfallCount > 0 }">{{ row.shortfallCount }}</span>
+                  <span class="gap-chip" :class="row.shortfallCount > 0 ? 'warn' : 'ok'">{{ row.shortfallCount }}</span>
                 </template>
               </el-table-column>
               <el-table-column label="当前公司" min-width="180">
@@ -91,7 +95,11 @@
               </el-table-column>
               <el-table-column label="数据时效" width="110">
                 <template #default="{ row }">
-                  <span class="t-xs t-tertiary">{{ row.dataAsOf || '—' }}</span>
+                  <span
+                    class="t-xs t-tertiary"
+                    :class="{ stale: isStale(row.dataAsOf) }"
+                    :title="row.dataAsOf || ''"
+                  >{{ relTime(row.dataAsOf) }}</span>
                 </template>
               </el-table-column>
               <el-table-column label="" width="50">
@@ -272,8 +280,30 @@ async function loadPositionsQuiet() {
   }
 }
 
-async function openDetail(row: MatchListItem) {
-  try {
+// 数据时效：相对时间；悬浮显示绝对日期（title），超 90 天琥珀警示
+function parseAsOf(s?: string) {
+  if (!s) return null
+  const d = new Date(s.replace(/-/g, '/'))
+  return isNaN(d.getTime()) ? null : d
+}
+function relTime(s?: string) {
+  const d = parseAsOf(s)
+  if (!d) return '—'
+  const days = Math.floor((Date.now() - d.getTime()) / 86400000)
+  if (days < 0) return s
+  if (days === 0) return '今天'
+  if (days < 30) return `${days} 天前`
+  const months = Math.floor(days / 30)
+  if (months < 12) return `${months} 个月前`
+  return `${Math.floor(months / 12)} 年前`
+}
+function isStale(s?: string) {
+  const d = parseAsOf(s)
+  if (!d) return false
+  return (Date.now() - d.getTime()) / 86400000 > 90
+}
+
+async function openDetail(row: MatchListItem) {  try {
     const res = await getMatchDetail(row.matchId)
     detail.value = res.data
     drawer.value = true
@@ -311,8 +341,8 @@ onMounted(loadPositions)
 
 .cols {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
 }
 @media (max-width: 1000px) {
@@ -338,6 +368,42 @@ onMounted(loadPositions)
 .pos-item.active {
   background: var(--color-primary-light);
   border-color: var(--color-primary-border);
+  border-left: 3px solid var(--color-primary);
+}
+
+/* 口径说明行：表格上方辅助信息 */
+.rule-note {
+  padding: 0 16px 8px;
+  margin: 4px 16px 8px;
+  border-left: 2px solid #d1d5db;
+  line-height: 18px;
+}
+
+/* 缺口项徽标：0=绿 / ≥1=黄绿（匹配是接近程度，不用红） */
+.gap-chip {
+  display: inline-block;
+  min-width: 24px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.gap-chip.ok {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+.gap-chip.warn {
+  background: #f7fee7;
+  color: #4d7c0f;
+  border: 1px solid #d9f99d;
+}
+
+/* 数据时效：超 90 天琥珀警示 */
+.stale {
+  color: #d97706;
+  cursor: help;
 }
 .pos-name {
   font-size: 14px;
