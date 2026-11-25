@@ -60,13 +60,19 @@ check('BI 分组行存在', bandRows >= 1, `行数 ${bandRows}`)
 check('BI 纵向三段式：指标带在提问区上方', bandBox && askBox && askBox.top > bandBox.top + bandBox.height - 5,
   bandBox && askBox ? `band.top=${bandBox.top.toFixed(0)} ask.top=${askBox.top.toFixed(0)}` : 'missing')
 
-// 组合填入：点两个 chip，输入框应为「A和B」
+// 开关式选择：点两次同一个 chip 应取消；点两个 chip 组合为「A和B」
 const chipHandles = await page.$$('.metric-chip')
 if (chipHandles.length >= 2) {
+  const qv = () => page.$eval('.ask-card textarea', el => el.value)
   await chipHandles[0].click(); await sleep(300)
+  const q1 = await qv()
+  await chipHandles[0].click(); await sleep(300)
+  const q2 = await qv()
+  check('BI 同一 chip 点击两次可取消（不累加）', q1 !== '' && q2 === '', `第一次="${q1}" 第二次="${q2}"`)
+  await chipHandles[0].click(); await sleep(200)
   await chipHandles[1].click(); await sleep(300)
-  const q = await page.$eval('.ask-card textarea', el => el.value)
-  check('BI 指标 chip 组合填入（不清空已输入）', q.includes('和'), `输入框="${q}"`)
+  const q3 = await qv()
+  check('BI 两个 chip 组合填入「A和B」', /^[^和]+和[^和]+$/.test(q3), `输入框="${q3}"`)
 }
 await page.screenshot({ path: path.join(ROOT, 'screenshots', 'layout-bi.png'), fullPage: true })
 
