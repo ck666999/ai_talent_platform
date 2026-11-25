@@ -1,11 +1,14 @@
 <template>
-  <li class="row" :class="todo.bucket">
+  <li class="row" :class="[todo.bucket, { suggest: isSuggest }]">
     <div class="flag-wrap">
       <span class="flag" :class="flagClass">{{ flagText }}</span>
     </div>
     <div class="main">
       <div class="title">
+        <span v-if="isSuggest" class="suggest-icon">💡</span>
         {{ todo.title }}
+        <!-- GA-1：业务语言标题 + 原始标识符悬浮 chip（可追溯，不占视觉） -->
+        <span v-if="todo.rawRef" class="id-chip" :title="'原始标识：' + todo.rawRef">{{ todo.rawRef }}</span>
         <span v-if="todo.urgency === 1" class="urgent">紧急</span>
       </div>
       <div class="meta t-xs t-tertiary">
@@ -53,6 +56,9 @@ const INLINE: Record<string, string> = {
   confirm_orch: '确认结果',
 }
 const inlineText = computed(() => INLINE[props.todo.inlineAction || ''] || '处理')
+
+/** GA-5：建议类内容（知识库未命中）与待办视觉区分，行为（跳转清单）不变 */
+const isSuggest = computed(() => props.todo.bizType === 'miss_question')
 
 function fmt(s: string) {
   const d = new Date(s)
@@ -129,6 +135,34 @@ function fmt(s: string) {
   background: var(--color-danger);
   color: #fff;
   font-size: 10px;
+}
+/* GA-1：原始标识符 chip——弱化展示，悬浮看完整值 */
+.id-chip {
+  display: inline-block;
+  vertical-align: 1px;
+  margin-left: 6px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px dashed var(--border-light, #d4d7dc);
+  background: var(--bg-hover);
+  color: var(--text-tertiary);
+  font-size: 11px;
+  cursor: help;
+}
+/* GA-5：建议类条目虚线卡样式，与待办区分（跳转等行为不变） */
+.row.suggest {
+  box-shadow: inset 3px 0 0 var(--color-primary-border);
+  background: var(--bg-hover);
+}
+.row.suggest .title {
+  color: var(--text-secondary);
+}
+.suggest-icon {
+  margin-right: 4px;
 }
 .meta {
   margin-top: 3px;

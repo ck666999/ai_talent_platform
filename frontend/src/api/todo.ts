@@ -12,6 +12,8 @@ export interface TodoItem {
   bizType: string
   bizLabel: string
   title: string
+  /** GA-1：原始标识符（节点键/英文字段名），悬浮 chip 展示用 */
+  rawRef?: string | null
   urgency: number
   dueAt: string | null
   overdueHours: number | null

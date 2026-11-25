@@ -50,6 +50,46 @@ LOW_CONF = 0.7
 # 单次同步上限，防止异常数据把一次请求拖成全表扫描
 SCAN_LIMIT = 500
 
+# GA-1：内部标识符 → 业务语言（标题对用户可见，不出现英文字段名/节点键）；
+# 原始标识符经序列化 rawRef 透出，前端以悬浮 chip 保留可追溯性
+FIELD_LABELS = {
+    "name": "姓名", "city": "城市", "latest_company": "当前公司",
+    "latest_position": "当前职位", "highest_edu": "最高学历", "major": "专业",
+    "work_years": "工作年限", "expect_position": "期望职位", "birth_month": "出生年月",
+    "phone": "手机号", "email": "邮箱",
+}
+
+
+def _field_label(k: str) -> str:
+    return FIELD_LABELS.get(k, k)
+
+
+def _node_label(task: OrchTask) -> str:
+    """编排失败节点键 → 展示名（定义在 orch_service.NODE_DEFS；惰性导入避免环）。
+    generate_package 等历史节点键已不在当前 NODE_DEFS 中（seed/旧版本遗留），
+    用 EXTRA_NODE_LABELS 兜底，避免英文名直接暴露给用户。"""
+    if not task.failed_node:
+        return "未知"
+    from app.services.orch_service import NODE_DEFS
+    for _type, nodes in NODE_DEFS.items():
+        for key, disp, _seq in nodes:
+            if key == task.failed_node:
+                return disp
+    return EXTRA_NODE_LABELS.get(task.failed_node, task.failed_node)
+
+
+EXTRA_NODE_LABELS = {
+    "generate_package": "生成结果包",
+    "resume": "简历解析",
+    "package_list": "生成入职包清单",
+}
+
+
+def _task_type_label(task: OrchTask) -> str:
+    """编排任务类型枚举 → 中文（onboarding_package → 新员工入职包）"""
+    from app.services.orch_service import TASK_NAMES
+    return TASK_NAMES.get(task.type, task.type)
+
 SOURCE_NAMES = {
     "m1_perm": "权限审批",
     "m2_file": "人才档案",
@@ -340,7 +380,7 @@ class TodoService:
                 source="m2_file",
                 biz_type="confirm_field",
                 biz_id=int(p.id),
-                title=f"字段待确认：{p.name}（{len(low)} 个低置信字段：{'、'.join(low[:3])}）",
+                title=f"字段待确认：{p.name}（{len(low)} 个低置信字段：{'、'.join(_field_label(k) for k in low[:3])}）",
                 profile_id=int(p.id),
                 dept_id=int(p.dept_id) if p.dept_id else None,
                 urgency=2,
@@ -530,7 +570,7 @@ class TodoService:
                 source="m7_orch",
                 biz_type="confirm_task",
                 biz_id=int(t.id),
-                title=f"编排结果待确认：{name}（{t.type}，任务号 {t.task_no}）",
+                title=f"编排结果待确认：{name}（{_task_type_label(t)}，任务号 {t.task_no}）",
                 profile_id=profile_id,
                 dept_id=dept_id,
                 urgency=2,
@@ -552,7 +592,7 @@ class TodoService:
                 source="m7_orch",
                 biz_type="failed_task",
                 biz_id=int(t.id),
-                title=f"编排任务失败：{name}（节点 {t.failed_node or '未知'}）",
+                title=f"编排任务失败：{name}（节点 {_node_label(t)}）",
                 profile_id=profile_id,
                 dept_id=dept_id,
                 urgency=1,
@@ -615,6 +655,26 @@ class TodoService:
             jump = jump.replace("{profileId}", str(r.profile_id or ""))
             jump = jump.replace("{bizId}", str(r.biz_id))
             jump = jump.replace("{token}", str(r.biz_id))
+            # GA-1：rawRef 把原始标识符（节点键/英文字段名）透给前端做悬浮 chip，
+            # 标题保持业务语言。仅两类需要追溯的待办查询，页大小 20 无性能压力
+            raw_ref = None
+            if r.biz_type == "failed_task" and r.biz_id:
+                t = self.db.query(OrchTask).filter(OrchTask.id == int(r.biz_id)).first()
+                if t is not None and t.failed_node:
+                    raw_ref = f"节点 {t.failed_node}"
+            elif r.biz_type == "confirm_field" and r.profile_id:
+                p = self.db.query(TalentProfile).filter(TalentProfile.id == int(r.profile_id)).first()
+                fc = p.field_confidence if p is not None else None
+                if isinstance(fc, dict):
+                    raws = []
+                    for k, v in fc.items():
+                        try:
+                            if v is not None and float(v) < LOW_CONF:
+                                raws.append(k)
+                        except (TypeError, ValueError):
+                            continue
+                    if raws:
+                        raw_ref = "字段 " + "、".join(raws[:3])
             items.append({
                 "id": str(r.id),
                 "source": r.source,
@@ -622,6 +682,7 @@ class TodoService:
                 "bizType": r.biz_type,
                 "bizLabel": BIZ_LABELS.get(r.biz_type, r.biz_type),
                 "title": r.title,
+                "rawRef": raw_ref,
                 "urgency": int(r.urgency),
                 "dueAt": r.due_at.isoformat() + "+08:00" if r.due_at else None,
                 "overdueHours": int((now - r.due_at).total_seconds() // 3600) if r.due_at and r.due_at < now else None,
