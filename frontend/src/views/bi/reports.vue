@@ -151,6 +151,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   exportReport,
+  exportReportXlsx,
   generateReport,
   listMetrics,
   listReports,
@@ -276,20 +277,20 @@ async function openReport(row: BiReportItem) {
   }
 }
 
+/** 导出 Excel：后端 openpyxl 生成 .xlsx（指标总览 + 行对象指标明细 Sheet） */
 async function doExport(row: BiReportItem) {
   try {
-    const res = await exportReport(Number(row.id))
-    const content = res.data.content
-    const blob = new Blob([JSON.stringify(content, null, 2)], {
-      type: 'application/json;charset=utf-8',
+    const res = await exportReportXlsx(Number(row.id))
+    const blob = new Blob([res.data], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `月报_${content.period || row.period}.json`
+    a.download = `月报_${row.period}.xlsx`
     a.click()
     URL.revokeObjectURL(url)
-    ElMessage.success('报告已导出（JSON）')
+    ElMessage.success('报告已导出（Excel）')
   } catch {
     /* 拦截器已提示 */
   }

@@ -422,9 +422,170 @@ class BiService:
             "note": "报告内容仅供内部参考，导出行为已留痕。",
         }
 
+    def export_report_xlsx(self, ctx: PermContext, report_id: int) -> bytes:
+        """导出报告为 Excel（.xlsx，openpyxl 生成）。
+
+        权限与留痕逻辑与 export_report 一致；格式：
+        - Sheet「指标总览」：报告头信息 + 指标一览（分组/指标/状态/数值/行数）
+        - 每个返回行对象数组的指标另出明细 Sheet（最多 30 个，防滥用）
+        """
+        report = self.db.query(BiReport).filter(BiReport.id == report_id).first()
+        if not report:
+            raise AppException(status_code=404, detail="报告不存在", code="40401")
+
+        if not (ctx.is_admin or ctx.is_hr_lead) and report.generated_by != ctx.user_id:
+            raise AppException(status_code=403, detail="无权限导出该报告", code="40300")
+
+        content = json.loads(report.content) if isinstance(report.content, str) else report.content
+
+        self._write_log(ctx, f"导出报告 {report_id} ({report.period}) Excel", None,
+                        generated_sql=None, final_sql=None,
+                        injected_scope={"exportReportId": report_id, "format": "xlsx"},
+                        refused=False)
+
+        return self._build_report_xlsx(report.period, content)
+
     # ============================================================
     # 内部辅助
     # ============================================================
+
+    # Excel 导出：分组编码 → 中文名（与前端 GROUP_LABELS 保持一致）
+    GROUP_LABELS = {
+        "scale": "人力规模",
+        "flow": "人员流动",
+        "structure": "结构分布",
+        "salary": "薪酬",
+        "recruit": "招聘",
+    }
+
+    @classmethod
+    def _metric_value_text(cls, m: dict) -> str:
+        """把指标 data 归纳为总览表里的一格文本（与前端 fmtValue 口径一致）。"""
+        d = m.get("data")
+        if m.get("refused") or d is None:
+            return "待补充字段"
+        if isinstance(d, list) and d:
+            first = d[0]
+            if isinstance(first, dict):
+                key = next((k for k in first.keys() if k not in ("label", "band")), None)
+                if not key:
+                    return "—"
+                return "、".join(str(r.get(key, "—")) for r in d[:5])
+            return "、".join(str(x) for x in d[:5])
+        return str(d)
+
+    @classmethod
+    def _build_report_xlsx(cls, period: str, content: dict) -> bytes:
+        import io
+        from openpyxl import Workbook
+        from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+        from openpyxl.utils import get_column_letter
+
+        PRIMARY = "2563EB"
+        head_font = Font(name="微软雅黑", size=10, bold=True, color="FFFFFF")
+        head_fill = PatternFill("solid", fgColor=PRIMARY)
+        title_font = Font(name="微软雅黑", size=14, bold=True, color=PRIMARY)
+        label_font = Font(name="微软雅黑", size=10, color="6B7280")
+        body_font = Font(name="微软雅黑", size=10)
+        thin = Side(style="thin", color="E5E7EB")
+        border = Border(left=thin, right=thin, top=thin, bottom=thin)
+
+        wb = Workbook()
+
+        # ---------- Sheet 1：指标总览 ----------
+        ws = wb.active
+        ws.title = "指标总览"
+        ws.sheet_view.showGridLines = False
+        metrics = content.get("metrics") or []
+
+        ws["A1"] = f"月度数据报告 · {period}"
+        ws["A1"].font = title_font
+        info = [
+            ("报告期间", period),
+            ("生成时间", str(content.get("generatedAt") or "")),
+            ("指标总数", f"{len(metrics)}（已出数 {sum(1 for m in metrics if not m.get('refused'))} / 待补充 {sum(1 for m in metrics if m.get('refused'))}）"),
+            ("说明", "本报告仅呈现数据快照，不含预测与决策建议；指标口径以系统预置为准。"),
+        ]
+        row = 3
+        for k, v in info:
+            ws.cell(row=row, column=1, value=k).font = label_font
+            c = ws.cell(row=row, column=2, value=v)
+            c.font = body_font
+            c.alignment = Alignment(horizontal="left", vertical="center")
+            row += 1
+
+        row += 1
+        headers = ["分组", "指标", "状态", "数值", "数据行数"]
+        for ci, h in enumerate(headers, start=1):
+            c = ws.cell(row=row, column=ci, value=h)
+            c.font = head_font
+            c.fill = head_fill
+            c.border = border
+            c.alignment = Alignment(horizontal="center", vertical="center")
+        head_row = row
+        row += 1
+        for m in metrics:
+            vals = [
+                cls.GROUP_LABELS.get(m.get("groupCode") or "", m.get("groupCode") or "其他"),
+                m.get("name") or m.get("code"),
+                "已出数" if not m.get("refused") else "待补充字段",
+                cls._metric_value_text(m),
+                m.get("rowCount") if not m.get("refused") else "—",
+            ]
+            for ci, v in enumerate(vals, start=1):
+                c = ws.cell(row=row, column=ci, value=v)
+                c.font = body_font
+                c.border = border
+                if ci in (4, 5):
+                    c.alignment = Alignment(horizontal="right", vertical="center")
+            row += 1
+
+        widths = [12, 22, 12, 44, 10]
+        for ci, w in enumerate(widths, start=1):
+            ws.column_dimensions[get_column_letter(ci)].width = w
+        ws.freeze_panes = f"A{head_row + 1}"
+
+        # ---------- 明细 Sheet：data 为行对象数组的指标 ----------
+        detail_count = 0
+        for m in metrics:
+            if m.get("refused") or detail_count >= 30:
+                break
+            d = m.get("data")
+            if not isinstance(d, list) or not d or not isinstance(d[0], dict):
+                continue
+            detail_count += 1
+            name = str(m.get("name") or m.get("code") or f"指标{detail_count}")
+            # Sheet 名非法字符处理 + 31 字符上限
+            safe = re.sub(r"[\\/:*?\\[\\]]", " ", name).strip()[:28] or f"明细{detail_count}"
+            sheet = wb.create_sheet(f"{safe}_{detail_count}")
+            sheet.sheet_view.showGridLines = False
+
+            keys: list = []
+            for r in d:
+                for k in r.keys():
+                    if k not in keys:
+                        keys.append(k)
+            for ci, k in enumerate(keys, start=1):
+                c = sheet.cell(row=1, column=ci, value=k)
+                c.font = head_font
+                c.fill = head_fill
+                c.border = border
+                c.alignment = Alignment(horizontal="center", vertical="center")
+            for ri, r in enumerate(d, start=2):
+                for ci, k in enumerate(keys, start=1):
+                    c = sheet.cell(row=ri, column=ci, value=r.get(k))
+                    c.font = body_font
+                    c.border = border
+            for ci in range(1, len(keys) + 1):
+                sheet.column_dimensions[get_column_letter(ci)].width = 16
+            sheet.freeze_panes = "A2"
+            sheet.cell(row=len(d) + 3, column=1,
+                       value=f"指标：{name} ｜ 口径以系统预置为准 ｜ 共 {len(d)} 行").font = label_font
+
+        buf = io.BytesIO()
+        wb.save(buf)
+        return buf.getvalue()
+
     def _match_metric(self, q: str) -> Optional[BiMetric]:
         """按关键词匹配预置指标（降级 NL2SQL）。
 

@@ -13,11 +13,14 @@ M4 数据决策问数路由 - 接口契约 3.4（8 个接口）
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db, require_perm
 from app.core.permission_context import load_perm_context
+from app.models.bi_report import BiReport
 from app.schemas.talent import ApiResponse
 from app.services.bi_service import BiService
 
@@ -126,14 +129,26 @@ def list_reports(
 
 
 # ============================================================
-# 44 导出报告
+# 44 导出报告（format=json 默认结构化 JSON / format=xlsx Excel 文件）
 # ============================================================
 @router.get("/bi/reports/{report_id}/export", summary="导出报告")
 def export_report(
     report_id: int,
+    format: str = "json",
     db: Session = Depends(get_db),
     user=Depends(require_perm("bi:report")),
 ):
     ctx = load_perm_context(db, user)
+    if format == "xlsx":
+        payload = BiService(db).export_report_xlsx(ctx, report_id)
+        period = (
+            db.query(BiReport.period).filter(BiReport.id == report_id).scalar() or report_id
+        )
+        filename = quote(f"月报_{period}.xlsx")
+        return Response(
+            content=payload,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f"attachment; filename*=UTF-8''{filename}"},
+        )
     data = BiService(db).export_report(ctx, report_id)
     return ApiResponse(code=0, data=data)

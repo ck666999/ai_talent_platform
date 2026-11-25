@@ -41,6 +41,10 @@ const toCode = (code: unknown): number => {
 // 响应拦截器：统一处理 code/401/403/404/500
 service.interceptors.response.use(
   (response) => {
+    // 二进制响应（文件下载）直接放行，不做 code 解包
+    if (response.config.responseType === 'blob') {
+      return response
+    }
     const res = response.data
     if (toCode(res.code) !== 0) {
       ElMessage.error(res.message || '请求失败')

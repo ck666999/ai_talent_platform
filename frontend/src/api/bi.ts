@@ -4,6 +4,7 @@
  * 降级说明：本期不接入 LLM，问数按预置指标规则匹配，接口契约与后端一一对应，
  * 接入 LLM 后只需替换服务层逻辑，前端无需改动。
  */
+import type { AxiosResponse } from 'axios'
 import request from '@/api/index'
 
 export interface BiMetric {
@@ -116,5 +117,13 @@ export function listReports() {
 export function exportReport(reportId: number) {
   return request.get<never, { code: number; message: string; data: any }>(
     `/bi/reports/${reportId}/export`
+  )
+}
+
+/** 导出报告为 Excel（.xlsx 二进制流） */
+export function exportReportXlsx(reportId: number) {
+  return request.get<never, AxiosResponse>(
+    `/bi/reports/${reportId}/export`,
+    { params: { format: 'xlsx' }, responseType: 'blob' }
   )
 }
