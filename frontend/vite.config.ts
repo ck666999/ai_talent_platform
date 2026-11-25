@@ -25,6 +25,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // host: true 绑定 0.0.0.0（IPv4）：Node 17+ 默认只绑 [::1]（IPv6），
+    // 导致后端生成的邀请链接用 127.0.0.1:5173 时 ERR_CONNECTION_REFUSED
+    host: true,
     // 开发环境直连本机后端（后端在 8011，前端 baseURL 用相对路径 /api/v1 走代理，
     // 这样不需要在前端写死后端地址，也避开浏览器 CORS 预检）
     // 注：8010 已被另一个项目的 mock ERP 服务占用，故本平台改用 8011
