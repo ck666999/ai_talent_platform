@@ -146,11 +146,56 @@
         <!-- 结果 -->
         <div v-if="detail.result" class="block">
           <div class="block-title">执行结果</div>
-          <div v-if="detail.result.summary" class="result-box">
-            <div v-for="(v, k) in detail.result.summary" :key="k" class="res-row">
-              <span class="res-key">{{ k }}</span>
-              <span class="res-val">{{ v ?? '—' }}</span>
+          <!-- [OR-2] summary 可能是字符串（T3 盘点 todoTitle）：v-for 对字符串会逐字符迭代，必须按类型分流 -->
+          <div v-if="summaryText" class="result-box">
+            <div v-if="detail.result.period" class="res-row">
+              <span class="res-key">盘点周期</span>
+              <span class="res-val">{{ detail.result.period }}</span>
             </div>
+            <div class="summary-text">{{ summaryText }}</div>
+          </div>
+          <div v-else-if="summaryRows.length" class="result-box">
+            <div v-for="r in summaryRows" :key="r.k" class="res-row">
+              <span class="res-key">{{ r.k }}</span>
+              <span class="res-val">{{ r.v }}</span>
+            </div>
+          </div>
+          <!-- T3：评级分布（S/A/B/C/D，与评级确认页同色系） -->
+          <div v-if="gradeRows.length" class="dist">
+            <div class="t-xs t-tertiary">评级分布：</div>
+            <div class="dist-row">
+              <span v-for="r in gradeRows" :key="r.k" class="dist-item">
+                <el-tag size="small" :type="gradeTagType(r.k)" effect="light">{{ r.k }}</el-tag>
+                {{ r.v }} 人
+              </span>
+            </div>
+          </div>
+          <!-- T3：缺口分布 -->
+          <div v-if="gapRows.length" class="dist">
+            <div class="t-xs t-tertiary">缺口分布：</div>
+            <div class="dist-row">
+              <span v-for="r in gapRows" :key="r.k" class="dist-item">
+                <span class="gap-tag" :class="r.k">{{ GAP_NAMES[r.k] || r.k }}</span> {{ r.v }} 项
+              </span>
+            </div>
+          </div>
+          <!-- T3：维度缺口概览（热力图数据） -->
+          <div v-if="dimRows.length" class="cands">
+            <div class="t-xs t-tertiary">维度缺口概览：</div>
+            <table class="dim-table">
+              <thead>
+                <tr><th>维度</th><th>严重</th><th>明显</th><th>轻微</th><th>无</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="d in dimRows" :key="d.dimCode">
+                  <td>{{ d.dimName || d.dimCode }}</td>
+                  <td>{{ d.severe ?? 0 }}</td>
+                  <td>{{ d.obvious ?? 0 }}</td>
+                  <td>{{ d.slight ?? 0 }}</td>
+                  <td>{{ d.none ?? 0 }}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
           <div v-if="detail.result.suggestedActions?.length" class="actions">
             <div class="t-xs t-tertiary">建议动作（需人工确认后执行）：</div>
@@ -307,6 +352,42 @@ function summarize(summary: Record<string, any>) {
     return `${k} ${v}`
   }).join(' · ')
 }
+
+// [OR-2] T3 的 result.summary 是字符串（todoTitle），按类型分流：字符串整段展示，对象才走 key-value 行
+const summaryText = computed(() => {
+  const s = detail.value?.result?.summary
+  return typeof s === 'string' && s ? s : ''
+})
+const summaryRows = computed(() => {
+  const s = detail.value?.result?.summary
+  if (!s || typeof s !== 'object') return []
+  return Object.entries(s).map(([k, v]) => ({
+    k,
+    v: v === null || v === undefined || v === '' ? '—' : String(v),
+  }))
+})
+// 与评级确认页 ratings.vue 同一套档位色
+const GRADE_TAG_TYPES: Record<string, string> = {
+  S: 'success', A: 'success', B: 'primary', C: 'warning', D: 'danger',
+}
+const gradeTagType = (g: string) => GRADE_TAG_TYPES[g] || 'info'
+const GAP_NAMES: Record<string, string> = { severe: '严重', obvious: '明显', slight: '轻微', none: '无缺口' }
+const gradeRows = computed(() => {
+  const d = detail.value?.result?.gradeDistribution
+  return d && typeof d === 'object'
+    ? Object.entries(d).map(([k, v]) => ({ k, v }))
+    : []
+})
+const gapRows = computed(() => {
+  const d = detail.value?.result?.gapDistribution
+  return d && typeof d === 'object'
+    ? Object.entries(d).map(([k, v]) => ({ k, v }))
+    : []
+})
+const dimRows = computed<any[]>(() => {
+  const d = detail.value?.result?.dimensions
+  return Array.isArray(d) ? d : []
+})
 
 async function reload() {
   loading.value = true
@@ -538,6 +619,65 @@ onMounted(() => {
 }
 .res-val {
   color: var(--text-primary);
+  font-weight: 500;
+}
+.summary-text {
+  font-size: var(--font-sm);
+  color: var(--text-primary);
+  line-height: 1.7;
+  word-break: break-all;
+}
+.dist {
+  margin-top: 10px;
+}
+.dist-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-top: 6px;
+}
+.dist-item {
+  font-size: var(--font-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+}
+.gap-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+.gap-tag.severe {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.gap-tag.obvious {
+  background: #fffbeb;
+  color: #b45309;
+}
+.gap-tag.slight {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.gap-tag.none {
+  background: #f0fdf4;
+  color: #15803d;
+}
+.dim-table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: var(--font-xs);
+}
+.dim-table th,
+.dim-table td {
+  padding: 5px 8px;
+  border-bottom: 1px dashed var(--border-light);
+  text-align: left;
+}
+.dim-table th {
+  color: var(--text-tertiary);
   font-weight: 500;
 }
 .actions {
