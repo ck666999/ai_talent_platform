@@ -58,13 +58,18 @@ def _extract_pdf(data: bytes) -> str:
     """
     先试 pypdf；失败则退化到未压缩文本流提取。
     加密 PDF 会在打开时抛异常，由调用方标记 file_encrypted。
+    注意：Skia（浏览器打印导出）等生成器会把部分汉字映射为兼容形
+    （Kangxi 部首 ⼯/⽂/⼤ …），用 NFKC 归一化回标准汉字，否则字段正则失配。
     """
+    import unicodedata
+
     try:
-        from pypdf import PdfReader  # 可选依赖
+        from pypdf import PdfReader  # 可选依赖（requirements.txt 已声明）
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
             raise PermissionError("encrypted")
-        return "\n".join((p.extract_text() or "") for p in reader.pages)
+        pages = [(p.extract_text() or "") for p in reader.pages]
+        return "\n".join(unicodedata.normalize("NFKC", t) for t in pages)
     except PermissionError:
         raise
     except ImportError:
@@ -75,7 +80,7 @@ def _extract_pdf(data: bytes) -> str:
     # 兜底：提取 (...)Tj 与 BT/ET 之间的可见串（仅对未压缩内容有效）
     text = data.decode("latin-1", errors="ignore")
     chunks = re.findall(r"\(([^()\\]{2,200})\)\s*Tj", text)
-    return "\n".join(chunks)
+    return "\n".join(unicodedata.normalize("NFKC", c) for c in chunks)
 
 
 # ---------- 字段抽取 ----------
