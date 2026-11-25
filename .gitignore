@@ -39,3 +39,6 @@ Thumbs.db
 
 # milvus-lite 嵌入式数据文件
 backend/data/
+
+# 本地自动化会话（含有效 token，不入库；gen_session.py 生成）
+backend/.session.json
