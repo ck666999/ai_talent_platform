@@ -5,10 +5,16 @@
       <div class="t-xs t-tertiary">制度 / 流程 / 政策 / 手册，条款级引用溯源</div>
     </div>
 
-    <!-- 上传卡片 -->
+    <!-- [KB-1] 上传折叠为一行入口：表单与字段原样保留，仅收纳层级（功能不变） -->
     <div class="card upload-card">
-      <div class="card-head"><span class="card-title">上传文档</span></div>
-      <div class="card-body">
+      <div class="upload-bar">
+        <el-button type="primary" size="small" @click="uploadOpen = !uploadOpen">
+          ⬆ 上传文档
+        </el-button>
+        <span class="t-xs t-tertiary">支持 PDF / Word / TXT / Markdown · 自动切片向量化 · 上传即生效</span>
+        <el-icon class="fold-arrow" :class="{ open: uploadOpen }"><ArrowDown /></el-icon>
+      </div>
+      <div v-show="uploadOpen" class="card-body">
         <el-form :model="uploadForm" label-width="90px" class="upload-form">
           <el-form-item label="文件">
             <el-input
@@ -94,7 +100,10 @@
             <template #default="{ row }">{{ row.chunkCount || 0 }}</template>
           </el-table-column>
           <el-table-column label="更新时间" width="160">
-            <template #default="{ row }">{{ row.updatedAt || '-' }}</template>
+            <!-- [GA-2] 友好时间为主，悬浮看完整时间 -->
+            <template #default="{ row }">
+              <span class="t-xs" :title="row.updatedAt || ''">{{ fmtTime(row.updatedAt) }}</span>
+            </template>
           </el-table-column>
           <el-table-column label="操作" width="220" fixed="right">
             <template #default="{ row }">
@@ -134,10 +143,14 @@
             <template #default="{ row }">{{ row.chunkCount || 0 }}</template>
           </el-table-column>
           <el-table-column label="处理时间" min-width="160">
-            <template #default="{ row }">{{ row.processedAt || '-' }}</template>
+            <template #default="{ row }">
+              <span :title="row.processedAt || ''">{{ fmtTime(row.processedAt) }}</span>
+            </template>
           </el-table-column>
           <el-table-column label="创建时间" min-width="160">
-            <template #default="{ row }">{{ row.createdAt || '-' }}</template>
+            <template #default="{ row }">
+              <span :title="row.createdAt || ''">{{ fmtTime(row.createdAt) }}</span>
+            </template>
           </el-table-column>
         </el-table>
       </div>
@@ -193,6 +206,8 @@ interface UploadForm {
 
 const docs = ref<KbDoc[]>([])
 const loading = ref(true)
+/** [KB-1] 上传表单折叠态：默认收起，点「上传文档」展开 */
+const uploadOpen = ref(false)
 const searchKeyword = ref('')
 const filterCategory = ref('')
 const page = ref(1)
@@ -241,6 +256,23 @@ const levelType = (l: string) => LEVEL_TYPES[l] || 'info'
 const tableRowClass = (row: KbDoc) => {
   if (row.accessLevel === 'restricted') return 'row-restricted'
   return ''
+}
+
+/** [GA-2] ISO 时间 → 友好时间（今天/昨天/N 天前，7 天外回退日期）；完整值由调用方放 title 悬浮 */
+function fmtTime(s: string | null): string {
+  if (!s) return '-'
+  const d = new Date(s)
+  if (isNaN(d.getTime())) return s
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  const dayMs = 86400000
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const diffDays = Math.round((startOf(now) - startOf(d)) / dayMs)
+  if (diffDays === 0) return `今天 ${hm}`
+  if (diffDays === 1) return `昨天 ${hm}`
+  if (diffDays > 1 && diffDays <= 7) return `${diffDays} 天前`
+  return `${d.getMonth() + 1}-${pad(d.getDate())} ${hm}`
 }
 
 async function reload() {
@@ -363,6 +395,21 @@ onMounted(reload)
 }
 .upload-card {
   margin-bottom: 14px;
+}
+/* [KB-1] 折叠条：上传入口一行化 */
+.upload-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px 16px;
+}
+.fold-arrow {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  transition: transform var(--dur-fast) ease;
+}
+.fold-arrow.open {
+  transform: rotate(180deg);
 }
 .upload-form {
   display: flex;
