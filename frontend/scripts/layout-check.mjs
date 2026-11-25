@@ -60,19 +60,20 @@ check('BI 分组行存在', bandRows >= 1, `行数 ${bandRows}`)
 check('BI 纵向三段式：指标带在提问区上方', bandBox && askBox && askBox.top > bandBox.top + bandBox.height - 5,
   bandBox && askBox ? `band.top=${bandBox.top.toFixed(0)} ask.top=${askBox.top.toFixed(0)}` : 'missing')
 
-// 开关式选择：点两次同一个 chip 应取消；点两个 chip 组合为「A和B」
+// 单选替换：点 chip 填入、点别的替换、再点同一个取消（不累加）
 const chipHandles = await page.$$('.metric-chip')
 if (chipHandles.length >= 2) {
   const qv = () => page.$eval('.ask-card textarea', el => el.value)
   await chipHandles[0].click(); await sleep(300)
   const q1 = await qv()
-  await chipHandles[0].click(); await sleep(300)
+  await chipHandles[1].click(); await sleep(300)
   const q2 = await qv()
-  check('BI 同一 chip 点击两次可取消（不累加）', q1 !== '' && q2 === '', `第一次="${q1}" 第二次="${q2}"`)
-  await chipHandles[0].click(); await sleep(200)
+  check('BI 点击第二个 chip 直接替换（不累加）',
+    q1 !== '' && q2 !== '' && q1 !== q2 && !q2.includes(q1),
+    `第一次="${q1}" 第二次="${q2}"`)
   await chipHandles[1].click(); await sleep(300)
   const q3 = await qv()
-  check('BI 两个 chip 组合填入「A和B」', /^[^和]+和[^和]+$/.test(q3), `输入框="${q3}"`)
+  check('BI 再点同一个 chip 取消', q3 === '', `输入框="${q3}"`)
 }
 await page.screenshot({ path: path.join(ROOT, 'screenshots', 'layout-bi.png'), fullPage: true })
 

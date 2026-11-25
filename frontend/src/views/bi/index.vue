@@ -15,7 +15,7 @@
               v-for="m in g.metrics"
               :key="m.code"
               class="metric-chip"
-              :class="{ active: selectedNames.includes(m.name) }"
+              :class="{ active: selectedName === m.name }"
               :title="'适用范围：' + scopeLabel(m.visibleScope)"
               @click="clickMetric(m)"
             >{{ m.name }}</span>
@@ -34,7 +34,7 @@
           :rows="3"
           placeholder="例如：在职人数、本月流失率、学历分布（可点击上方指标直接填入）"
           @keyup.enter="doAsk"
-          @input="syncFromQuestion"
+          @input="onQuestionInput"
         />
         <div class="ask-actions">
           <span class="t-xs t-tertiary hint-text">一次一问，支持追问（最近3轮上下文）</span>
@@ -154,31 +154,28 @@ async function loadMetrics() {
   }
 }
 
-// 指标 chip 开关式选择：点击选中/再点取消，输入框按「A和B」组合；
-// 手动编辑输入框时反向同步选中态
-const selectedNames = ref<string[]>([])
+// 指标 chip 单选替换：点击=输入框替换为该指标；再点同一个=取消；
+// 手动编辑输入框时，仅当内容恰为某指标名时保持高亮
+const selectedName = ref<string>('')
 
-function syncFromQuestion() {
-  const q = question.value
-  const keep = selectedNames.value.filter((n) => q.includes(n))
-  for (const m of metrics.value) {
-    if (m.name && q.includes(m.name) && !keep.includes(m.name)) keep.push(m.name)
-  }
-  selectedNames.value = keep
+function onQuestionInput() {
+  const q = question.value.trim()
+  selectedName.value = metrics.value.find((m) => m.name === q)?.name || ''
 }
 
 function clickMetric(m: BiMetric) {
-  if (selectedNames.value.includes(m.name)) {
-    selectedNames.value = selectedNames.value.filter((n) => n !== m.name)
+  if (selectedName.value === m.name) {
+    selectedName.value = ''
+    question.value = ''
   } else {
-    selectedNames.value = [...selectedNames.value, m.name]
+    selectedName.value = m.name
+    question.value = m.name
   }
-  question.value = selectedNames.value.join('和')
 }
 
 async function useMetric(m: BiMetric) {
   selectedMetric.value = m
-  selectedNames.value = [m.name]
+  selectedName.value = m.name
   question.value = m.name
   await doAsk()
 }
@@ -187,7 +184,7 @@ async function useMetricByCode(code: string) {
   const m = metrics.value.find(x => x.code === code)
   if (m) {
     selectedMetric.value = m
-    selectedNames.value = [m.name]
+    selectedName.value = m.name
     question.value = m.name
     await doAsk()
   }
@@ -232,7 +229,7 @@ function buildColumns(firstRow: any) {
 
 function clearQuestion() {
   question.value = ''
-  selectedNames.value = []
+  selectedName.value = ''
   askResult.value = null
   tableColumns.value = []
 }
