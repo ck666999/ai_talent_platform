@@ -9,6 +9,8 @@ export interface OrchTaskItem {
   type: string
   typeName: string
   targetId: string
+  /** GA-1：对象业务名（档案人名/岗位名/部门名），原始 id 仍在 targetId */
+  targetName?: string | null
   status: string
   failedNode: string | null
   createdBy: string

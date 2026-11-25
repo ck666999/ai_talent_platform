@@ -27,13 +27,16 @@ INSERT IGNORE INTO kb_document (id, tenant_id, title, category, access_level, st
 ;
 
 -- ---------- M7 编排任务（待确认 / 失败 各一条）----------
+-- created_by 用真实账号 id：用户表是自增主键，硬编码 2 会查无此人（创建人列退化为裸 id）
+SET @hr_id := (SELECT id FROM sys_user WHERE username = 'hrlead' AND tenant_id = 1 LIMIT 1);
+SET @admin_id := (SELECT id FROM sys_user WHERE username = 'admin' AND tenant_id = 1 LIMIT 1);
 INSERT IGNORE INTO orch_task
   (tenant_id, task_no, type, target_id, status, failed_node, created_by, started_at, finished_at)
 VALUES
-  (1, 'ORCH-DEMO-001', 'onboarding_package', 5, 'pending_confirm', NULL, 2, '2026-11-08 09:00:00', '2026-11-08 09:02:10'),
-  (1, 'ORCH-DEMO-002', 'recommend_package',  6, 'failed',          'generate_package', 2, '2026-11-08 10:00:00', '2026-11-08 10:00:40'),
+  (1, 'ORCH-DEMO-001', 'onboarding_package', 5, 'pending_confirm', NULL, @hr_id, '2026-11-08 09:00:00', '2026-11-08 09:02:10'),
+  (1, 'ORCH-DEMO-002', 'recommend_package',  2, 'failed',          'generate_package', @hr_id, '2026-11-08 10:00:00', '2026-11-08 10:00:40'),
   -- 给市场部（dept 3）的吴十造一条推荐包待确认：业务负责人首页「待确认推荐包」的数据来源
-  (1, 'ORCH-DEMO-003', 'recommend_package',  7, 'pending_confirm', NULL, 2, '2026-11-08 11:00:00', '2026-11-08 11:01:30')
+  (1, 'ORCH-DEMO-003', 'recommend_package',  1, 'pending_confirm', NULL, @hr_id, '2026-11-08 11:00:00', '2026-11-08 11:01:30')
 ;
 
 -- ---------- 员工工作台样本：本人的待参加测评 ----------
@@ -43,7 +46,7 @@ INSERT IGNORE INTO exam_task
   (tenant_id, paper_id, profile_id, batch_name, token, status, deadline_at, created_by)
 VALUES
   (1, 1, 5, '2026 年度能力测评', 'm8demo0000000000000000000000000000000000000000000000000000000001',
-   'pending', '2026-11-20 23:59:59', 2)
+   'pending', '2026-11-20 23:59:59', @admin_id)
 ;
 
 -- ---------- 员工工作台样本：本人的低置信字段 ----------

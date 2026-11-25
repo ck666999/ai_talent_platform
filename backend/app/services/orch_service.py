@@ -43,6 +43,7 @@ from app.models.notification import Notification
 from app.models.orch_node import OrchNode
 from app.models.orch_task import OrchTask
 from app.models.position_model import PositionModel
+from app.models.sys_dept import SysDept
 from app.models.sys_user import SysUser
 from app.models.talent_profile import TalentProfile
 from app.models.todo_item import TodoItem
@@ -217,6 +218,47 @@ class OrchService:
                 for u in self.db.query(SysUser).filter(SysUser.id.in_(creator_ids)).all()
             }
 
+        # GA-1：对象列显示业务名（T1→档案人名 / T2→岗位名 / T3→部门名），
+        # 原始 target_id 仍透出，前端做悬浮 chip 保留可追溯性。
+        # 返回 key 用 (type, target_id)：岗位 id 与部门 id 撞号，必须按类型分表解析
+        def _target_names(rs):
+            pids = {r.target_id for r in rs if r.type not in (T2, T3) and r.target_id}
+            pos_ids = {r.target_id for r in rs if r.type == T2 and r.target_id}
+            dept_ids = {r.target_id for r in rs if r.type == T3 and r.target_id}
+            pnames = {}
+            if pids:
+                pnames = {
+                    p.id: p.name
+                    for p in self.db.query(TalentProfile)
+                    .filter(TalentProfile.id.in_(pids), TalentProfile.deleted_at.is_(None))
+                    .all()
+                }
+            posnames = {}
+            if pos_ids:
+                posnames = {
+                    p.id: p.name
+                    for p in self.db.query(PositionModel).filter(PositionModel.id.in_(pos_ids)).all()
+                }
+            deptnames = {}
+            if dept_ids:
+                deptnames = {
+                    d.id: d.name
+                    for d in self.db.query(SysDept).filter(SysDept.id.in_(dept_ids)).all()
+                }
+            out = {}
+            for r in rs:
+                if not r.target_id:
+                    continue
+                if r.type == T2:
+                    out[(r.type, r.target_id)] = posnames.get(r.target_id)
+                elif r.type == T3:
+                    out[(r.type, r.target_id)] = deptnames.get(r.target_id)
+                else:
+                    out[(r.type, r.target_id)] = pnames.get(r.target_id)
+            return out
+
+        tnames = _target_names(rows)
+
         return {
             "list": [
                 {
@@ -225,6 +267,7 @@ class OrchService:
                     "type": r.type,
                     "typeName": TASK_NAMES.get(r.type, r.type),
                     "targetId": str(r.target_id),
+                    "targetName": tnames.get((r.type, r.target_id)) if r.target_id else None,
                     "status": r.status,
                     "failedNode": r.failed_node,
                     "createdBy": creators.get(r.created_by, str(r.created_by)),
@@ -242,6 +285,23 @@ class OrchService:
     # ============================================================
     # 68 GET /orchestrate/tasks/{id} —— 详情（含节点轨迹）
     # ============================================================
+    def _target_name_of(self, task: OrchTask) -> Optional[str]:
+        """单任务对象业务名（T1→档案 / T2→岗位 / T3→部门），与列表口径一致"""
+        if not task.target_id:
+            return None
+        if task.type == T2:
+            p = self.db.query(PositionModel).filter(PositionModel.id == task.target_id).first()
+            return p.name if p else None
+        if task.type == T3:
+            d = self.db.query(SysDept).filter(SysDept.id == task.target_id).first()
+            return d.name if d else None
+        p = (
+            self.db.query(TalentProfile)
+            .filter(TalentProfile.id == task.target_id, TalentProfile.deleted_at.is_(None))
+            .first()
+        )
+        return p.name if p else None
+
     def get_task(self, ctx: PermContext, task_id: int) -> dict:
         task = self._load_task(ctx, task_id)
         nodes = (
@@ -256,6 +316,7 @@ class OrchService:
             "type": task.type,
             "typeName": TASK_NAMES.get(task.type, task.type),
             "targetId": str(task.target_id),
+            "targetName": self._target_name_of(task),
             "status": task.status,
             "failedNode": task.failed_node,
             "params": task.params or {},

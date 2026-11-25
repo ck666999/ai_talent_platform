@@ -21,6 +21,8 @@
         <el-option v-for="(v, k) in STATUS_NAMES" :key="k" :label="v" :value="k" />
       </el-select>
       <el-button @click="reload">刷新</el-button>
+      <!-- [OR-1] 已取消任务默认隐藏（仅影响当前展示，数据与分页口径不变） -->
+      <el-checkbox v-model="hideCancelled" size="small">隐藏已取消任务</el-checkbox>
     </div>
 
     <div class="card">
@@ -33,15 +35,21 @@
         <div class="t-xs">点击右上角「新建任务」，为员工生成入职包或为岗位生成推荐包</div>
       </div>
       <div class="table-scroll table-scroll--wide" v-else>
-        <el-table :data="rows" style="width: 100%" :row-style="{ cursor: 'pointer' }" @row-click="openDetail">
+        <el-table :data="displayRows" style="width: 100%" :row-style="{ cursor: 'pointer' }" @row-click="openDetail">
           <el-table-column label="任务号" width="170">
             <template #default="{ row }"><span class="mono">{{ row.taskNo }}</span></template>
           </el-table-column>
           <el-table-column label="类型" width="140">
             <template #default="{ row }">{{ row.typeName }}</template>
           </el-table-column>
-          <el-table-column label="对象" width="110">
-            <template #default="{ row }">#{{ row.targetId }}</template>
+          <el-table-column label="对象" min-width="150">
+            <template #default="{ row }">
+              <!-- [GA-1] 业务名为主，原始 target_id 悬浮 chip 保留可追溯 -->
+              <span :title="'对象 id：' + row.targetId">
+                <b>{{ row.targetName || ('#' + row.targetId) }}</b>
+                <span v-if="row.targetName" class="t-xs t-tertiary">#{{ row.targetId }}</span>
+              </span>
+            </template>
           </el-table-column>
           <el-table-column label="状态" width="120">
             <template #default="{ row }">
@@ -110,7 +118,9 @@
       <div v-if="detail" class="detail">
         <div class="detail-head">
           <el-tag :type="statusType(detail.status)" effect="light">{{ STATUS_NAMES[detail.status] }}</el-tag>
-          <span class="t-xs t-tertiary">对象 #{{ detail.targetId }}</span>
+          <span class="t-xs t-tertiary">对象 {{ detail.targetName || '#' + detail.targetId }}
+            <span v-if="detail.targetName" :title="'对象 id：' + detail.targetId">#{{ detail.targetId }}</span>
+          </span>
           <span v-if="detail.costMs" class="t-xs t-tertiary">耗时 {{ (detail.costMs / 1000).toFixed(1) }}s</span>
         </div>
 
@@ -237,6 +247,11 @@ const rows = ref<OrchTaskItem[]>([])
 const loading = ref(true)
 const filterType = ref('')
 const filterStatus = ref('')
+/** [OR-1] 已取消任务默认隐藏：纯展示层过滤，刷新/分页/详情等行为不变 */
+const hideCancelled = ref(true)
+const displayRows = computed(() =>
+  hideCancelled.value ? rows.value.filter(r => r.status !== 'cancelled') : rows.value
+)
 const page = ref(1)
 const pageSize = 20
 const total = ref(0)
