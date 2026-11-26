@@ -181,7 +181,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   uploadDoc,
@@ -205,6 +206,7 @@ interface UploadForm {
 }
 
 const docs = ref<KbDoc[]>([])
+const route = useRoute()
 const loading = ref(true)
 /** [KB-1] 上传表单折叠态：默认收起，点「上传文档」展开 */
 const uploadOpen = ref(false)
@@ -375,7 +377,19 @@ function showVersions(row: KbDoc) {
   versionDialogVisible.value = true
 }
 
-onMounted(reload)
+// 全局搜索「制度」类结果跳转过来时带 kw 参数，回填搜索框并触发过滤。
+// watch immediate 同时覆盖首屏加载，因此不再单独 onMounted(reload)。
+watch(
+  () => route.query.kw,
+  (kw) => {
+    if (typeof kw === 'string' && kw) {
+      searchKeyword.value = kw
+      page.value = 1
+    }
+    reload()
+  },
+  { immediate: true }
+)
 </script>
 
 <style scoped>
