@@ -78,6 +78,15 @@ class Settings(BaseSettings):
     # 短信验证码 mock：外部短信网关未接，H5 候选人链接联调用固定码
     MOCK_SMS_CODE: str = "123456"
 
+    # ===== 短信网关（外部依赖，尚未接入）=====
+    # 接入步骤：1) 申请服务商账号/签名/模板 2) 填 .env 3) 在 h5_service 实现 send_code/verify_code
+    # 未配置时生产环境一律拒绝 mock 验证码（见 h5_service.exchange_token）
+    SMS_PROVIDER: str = ""  # 预留：aliyun / tencent，空表示未接
+    SMS_ACCESS_KEY: str = ""
+    SMS_SECRET_KEY: str = ""
+    SMS_SIGN_NAME: str = ""
+    SMS_TEMPLATE_CODE: str = ""
+
     # ===== 模型（可选，mock 模式下不需要）=====
     LLM_BASE_URL: str = "http://localhost:8000/v1"
     LLM_MODEL: str = "qwen2.5-32b"
