@@ -114,6 +114,12 @@ from app.core.audit import AuditMiddleware  # noqa: E402
 
 app.add_middleware(AuditMiddleware)
 
+# [M1-OPT-001] 响应压缩：对大于 500 字节的响应启用 gzip，减少列表接口带宽占用。
+# 最后添加 → 位于中间件栈最外层，保证 CORS/审计产出的响应也被压缩。
+from starlette.middleware.gzip import GZipMiddleware  # noqa: E402
+
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
 # 异常处理器
 # 注意：AppException 必须单独注册。Starlette 按 type(exc).__mro__ 找 handler，
 # 只注册 HTTPException 时 AppException(code="40401") 会被转成 code=404，
