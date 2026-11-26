@@ -142,11 +142,11 @@
             <el-button size="small" type="primary" @click="addOption">+ 添加选项</el-button>
           </div>
         </el-form-item>
-        <template #footer>
-          <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" :loading="saving" @click="saveQuestion">保存</el-button>
-        </template>
       </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveQuestion">保存</el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
@@ -154,7 +154,7 @@
 <script setup lang="ts">
 import { reactive, ref, onMounted, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listQuestions, createQuestion, type QuestionCreateRequest } from '@/api/exam'
+import { listQuestions, createQuestion, getQuestion, updateQuestion, deleteQuestion as apiDeleteQuestion, type QuestionCreateRequest } from '@/api/exam'
 
 const CATEGORY_LABELS: Record<string, string> = {
   tech: '技术类',
@@ -201,6 +201,7 @@ const searchForm = reactive({
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
 const saving = ref(false)
+const editingId = ref<string | null>(null)
 
 const form = reactive<QuestionCreateRequest>({
   category: 'tech',
@@ -269,6 +270,7 @@ function removeOption(idx: number) {
 
 function openCreateDialog() {
   dialogMode.value = 'create'
+  editingId.value = null
   form.category = 'tech'
   form.qtype = 'single'
   form.difficulty = 'medium'
@@ -280,17 +282,33 @@ function openCreateDialog() {
   dialogVisible.value = true
 }
 
-function editQuestion(row: any) {
+async function editQuestion(row: any) {
   dialogMode.value = 'edit'
+  editingId.value = String(row.id)
+  // 列表不返回答案/选项（答题页契约），编辑需先取详情回填
+  form.stem = row.stem
   form.category = row.category
   form.qtype = row.qtype
   form.difficulty = row.difficulty
-  form.stem = row.stem
-  form.answer = row.answer || ''
   form.dimCode = row.dimCode || ''
   form.score = row.score
-  form.options = (row.options || []).map((o: any) => ({ key: o.key, content: o.content }))
+  form.options = []
+  form.answer = ''
   dialogVisible.value = true
+  try {
+    const res = await getQuestion(String(row.id))
+    const d = res.data
+    form.stem = d.stem
+    form.category = d.category
+    form.qtype = d.qtype
+    form.difficulty = d.difficulty
+    form.answer = d.answer || ''
+    form.dimCode = d.dimCode || ''
+    form.score = d.score ?? 5
+    form.options = (d.options || []).map((o: any) => ({ key: o.key, content: o.content }))
+  } catch {
+    ElMessage.warning('题目详情加载失败，请重试')
+  }
 }
 
 async function saveQuestion() {
@@ -301,8 +319,15 @@ async function saveQuestion() {
   }
   saving.value = true
   try {
-    await createQuestion({ ...form })
-    ElMessage.success(dialogMode.value === 'create' ? '新增成功' : '更新成功')
+    const payload: QuestionCreateRequest = { ...form }
+    if (dialogMode.value === 'create') {
+      await createQuestion(payload)
+      ElMessage.success('新增成功')
+    } else {
+      if (!editingId.value) return
+      await updateQuestion(editingId.value, payload)
+      ElMessage.success('更新成功')
+    }
     dialogVisible.value = false
     await reload()
   } catch {
@@ -318,8 +343,13 @@ async function deleteQuestion(id: string) {
   } catch {
     return
   }
-  // 删除接口暂未对外暴露，提示
-  ElMessage.warning('删除功能开发中，请联系管理员')
+  try {
+    await apiDeleteQuestion(id)
+    ElMessage.success('已删除')
+    await reload()
+  } catch {
+    /* 拦截器已提示 */
+  }
 }
 
 onMounted(reload)

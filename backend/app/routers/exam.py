@@ -58,6 +58,36 @@ def create_question(
     return ApiResponse(code=0, data={"id": str(q.id)})
 
 
+@router.get("/questions/{question_id}", summary="题目详情（题库管理，含答案与选项）")
+def get_question(
+    question_id: int,
+    db: Session = Depends(get_db),
+    user=Depends(require_perm("exam:question")),
+):
+    return ApiResponse(code=0, data=QuestionService(db).get_question(question_id))
+
+
+@router.put("/questions/{question_id}", summary="编辑题目")
+def update_question(
+    question_id: int,
+    payload: QuestionCreateRequest,
+    db: Session = Depends(get_db),
+    user=Depends(require_perm("exam:question")),
+):
+    q = QuestionService(db).update_question(question_id, payload)
+    return ApiResponse(code=0, data={"id": str(q.id)})
+
+
+@router.delete("/questions/{question_id}", summary="删除题目（软删除）")
+def delete_question(
+    question_id: int,
+    db: Session = Depends(get_db),
+    user=Depends(require_perm("exam:question")),
+):
+    QuestionService(db).delete_question(question_id)
+    return ApiResponse(code=0, data=None)
+
+
 # ============================================================
 # 47 组卷 + 试卷列表
 # ============================================================

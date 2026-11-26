@@ -118,7 +118,8 @@ class QuestionService:
         }
 
     # ---------- 46 新增 ----------
-    def create_question(self, ctx: PermContext, payload) -> ExamQuestion:
+    def _validate_payload(self, payload) -> None:
+        """题目字段校验，新增/编辑共用。"""
         if payload.category not in ("tech", "sales", "function", "management"):
             raise AppException(status_code=400, detail="岗位类别非法", code="40000")
         if payload.qtype not in ("single", "multiple", "judge", "subjective"):
@@ -127,13 +128,14 @@ class QuestionService:
             raise AppException(status_code=400, detail="难度非法", code="40000")
         if payload.dimCode and payload.dimCode not in VALID_DIMS:
             raise AppException(status_code=400, detail="能力维度非法", code="40000")
-
-        # 客观题必须有答案与选项；主观题不需要选项
         if payload.qtype in OBJECTIVE_TYPES:
             if not payload.answer:
                 raise AppException(status_code=400, detail="客观题必须提供标准答案", code="40000")
             if payload.qtype in ("single", "multiple") and len(payload.options) < 2:
                 raise AppException(status_code=400, detail="选择题至少 2 个选项", code="40000")
+
+    def create_question(self, ctx: PermContext, payload) -> ExamQuestion:
+        self._validate_payload(payload)
 
         q = ExamQuestion(
             tenant_id=1,
@@ -158,6 +160,72 @@ class QuestionService:
         self.db.commit()
         self.db.refresh(q)
         return q
+
+    # ---------- 题目详情 / 编辑 / 删除（题库管理页用） ----------
+    def get_question(self, question_id: int) -> dict:
+        """题目详情（管理员维护用，含答案与选项）。"""
+        q = self.db.query(ExamQuestion).filter(
+            ExamQuestion.id == question_id, ExamQuestion.deleted_at.is_(None)
+        ).first()
+        if not q:
+            raise AppException(status_code=404, detail="题目不存在", code="40401")
+        opts = (
+            self.db.query(ExamQuestionOption)
+            .filter(ExamQuestionOption.question_id == question_id)
+            .order_by(ExamQuestionOption.sort_no)
+            .all()
+        )
+        return {
+            "id": str(q.id),
+            "category": q.category,
+            "qtype": q.qtype,
+            "difficulty": q.difficulty,
+            "stem": q.stem,
+            "answer": q.answer,
+            "knowledgePoint": q.knowledge_point,
+            "dimCode": q.dim_code,
+            "score": float(q.score) if q.score is not None else None,
+            "enabled": bool(q.enabled),
+            "options": [{"key": o.opt_key, "content": o.content} for o in opts],
+        }
+
+    def update_question(self, question_id: int, payload) -> ExamQuestion:
+        self._validate_payload(payload)
+        q = self.db.query(ExamQuestion).filter(
+            ExamQuestion.id == question_id, ExamQuestion.deleted_at.is_(None)
+        ).first()
+        if not q:
+            raise AppException(status_code=404, detail="题目不存在", code="40401")
+        q.category = payload.category
+        q.qtype = payload.qtype
+        q.difficulty = payload.difficulty
+        q.stem = payload.stem
+        q.answer = payload.answer
+        q.knowledge_point = payload.knowledgePoint
+        q.dim_code = payload.dimCode
+        q.score = Decimal(str(payload.score))
+        # 选项整体替换（题目选项数量少，删除重建比逐条 diff 简单可靠）
+        self.db.query(ExamQuestionOption).filter(
+            ExamQuestionOption.question_id == question_id
+        ).delete(synchronize_session=False)
+        for idx, opt in enumerate(payload.options):
+            self.db.add(ExamQuestionOption(
+                question_id=question_id, opt_key=opt.key, content=opt.content, sort_no=idx
+            ))
+        self.db.commit()
+        self.db.refresh(q)
+        return q
+
+    def delete_question(self, question_id: int) -> None:
+        """软删除题目，避免已生成试卷引用失效。"""
+        q = self.db.query(ExamQuestion).filter(
+            ExamQuestion.id == question_id, ExamQuestion.deleted_at.is_(None)
+        ).first()
+        if not q:
+            raise AppException(status_code=404, detail="题目不存在", code="40401")
+        q.enabled = 0
+        q.deleted_at = datetime.now()
+        self.db.commit()
 
     # ---------- 47 组卷 ----------
     def generate_paper(self, ctx: PermContext, payload) -> dict:

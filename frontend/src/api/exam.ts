@@ -56,6 +56,22 @@ export function createQuestion(payload: QuestionCreateRequest) {
   return request.post<never, { code: number; message: string; data: { id: string } }>('/exam/questions', payload)
 }
 
+export interface QuestionDetail extends QuestionItem {
+  answer?: string
+  options: QuestionOptionIn[]
+}
+export function getQuestion(id: string) {
+  return request.get<never, { code: number; message: string; data: QuestionDetail }>(`/exam/questions/${id}`)
+}
+
+export function updateQuestion(id: string, payload: QuestionCreateRequest) {
+  return request.put<never, { code: number; message: string; data: { id: string } }>(`/exam/questions/${id}`, payload)
+}
+
+export function deleteQuestion(id: string) {
+  return request.delete<never, { code: number; message: string; data: null }>(`/exam/questions/${id}`)
+}
+
 // ---------- 47 组卷 + 试卷列表 ----------
 export interface PaperGenerateRequest {
   category: string
