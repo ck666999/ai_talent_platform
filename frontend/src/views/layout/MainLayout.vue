@@ -417,14 +417,18 @@ function onUserCommand(cmd: string) {
 </script>
 
 <style scoped>
+/* ============================================================
+   内部布局视觉重构 v3 —— 纯样式，模板内所有事件/权限/角标逻辑零改动
+   趋势：中性画布 + 分层表面 + 留白 + 微交互
+   ============================================================ */
 .layout {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-page);
+  background: var(--surface-canvas);
 }
 
-/* ---------- 顶栏 ---------- */
+/* ---------- 顶栏：半透明白 + 细底边 + 轻柔投影 ---------- */
 .topbar {
   height: var(--header-h);
   flex: 0 0 var(--header-h);
@@ -432,8 +436,11 @@ function onUserCommand(cmd: string) {
   align-items: center;
   gap: var(--space-3);
   padding: 0 var(--space-5);
-  background: #fff;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(var(--blur-md));
+  -webkit-backdrop-filter: blur(var(--blur-md));
   border-bottom: 1px solid var(--border-base);
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.03);
   z-index: var(--z-header);
 }
 
@@ -469,16 +476,17 @@ function onUserCommand(cmd: string) {
 }
 .brand-mark {
   flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--color-primary);
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--grad-brand);
   color: #fff;
   font-size: 13px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.3);
 }
 .brand-name {
   font-size: 15px;
@@ -494,18 +502,25 @@ function onUserCommand(cmd: string) {
   margin-left: var(--space-2);
 }
 .search-input :deep(.el-input__wrapper) {
-  background: var(--bg-page);
+  background: var(--surface-sunken);
+  border-radius: 9px;
 }
-
+/* 搜索框聚焦时柔和光晕，与全局输入控件一致 */
+.search-input :deep(.el-input__wrapper.is-focus) {
+  background: #fff;
+  box-shadow: var(--ring-focus) inset !important;
+}
 .search-panel {
   position: absolute;
-  top: 42px;
+  top: 44px;
   left: 0;
   right: 0;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(var(--blur-md));
+  -webkit-backdrop-filter: blur(var(--blur-md));
   border: 1px solid var(--border-base);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-pop);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-float);
   max-height: min(460px, 60vh);
   overflow: auto;
   padding: 8px 0;
@@ -572,11 +587,12 @@ function onUserCommand(cmd: string) {
 }
 .avatar {
   flex: 0 0 auto;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: var(--color-primary-light);
+  background: var(--grad-brand-soft);
   color: var(--color-primary);
+  border: 1px solid var(--color-primary-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -607,7 +623,7 @@ function onUserCommand(cmd: string) {
 .sidebar {
   width: var(--sidebar-w);
   flex: 0 0 var(--sidebar-w);
-  background: #fff;
+  background: var(--surface-raised);
   border-right: 1px solid var(--border-base);
   overflow-x: hidden;
   overflow-y: auto;
@@ -635,15 +651,30 @@ function onUserCommand(cmd: string) {
   border-radius: var(--radius-md);
   font-size: var(--font-sm);
   color: var(--text-secondary);
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
 }
 .side-menu :deep(.el-menu-item:hover) {
   background: var(--bg-hover);
   color: var(--text-primary);
+  transform: translateX(2px);
 }
+/* 选中态：渐变浅底 + 左侧主色指示条，替代单一底色，层级更清晰 */
 .side-menu :deep(.el-menu-item.is-active) {
-  background: var(--color-primary-light);
+  position: relative;
+  background: var(--grad-brand-soft);
   color: var(--color-primary);
   font-weight: 600;
+}
+.side-menu :deep(.el-menu-item.is-active)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-primary);
 }
 /* 折叠态：图标居中 */
 .side-menu.el-menu--collapse :deep(.el-menu-item) {
@@ -652,10 +683,26 @@ function onUserCommand(cmd: string) {
 }
 
 .menu-group {
-  padding: 14px 20px 6px;
+  padding: 16px 20px 6px;
+  margin-top: 4px;
   font-size: var(--font-xs);
+  font-weight: 600;
   color: var(--text-tertiary);
+  letter-spacing: 0.08em;
   white-space: nowrap;
+}
+/* 分组标题上方细分隔线：让菜单分组在长列表里更易扫读 */
+.menu-group:not(:first-child) {
+  position: relative;
+}
+.menu-group:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  background: var(--border-light);
 }
 .is-collapsed .menu-group {
   padding: 12px 0 4px;
@@ -663,6 +710,14 @@ function onUserCommand(cmd: string) {
   overflow: hidden;
   text-overflow: clip;
   font-size: 0;
+}
+.is-collapsed .menu-group:not(:first-child)::before {
+  left: 12px;
+  right: 12px;
+}
+/* 折叠态：选中指示条贴近图标左缘 */
+.is-collapsed .side-menu :deep(.el-menu-item.is-active)::before {
+  left: 4px;
 }
 .menu-label {
   display: inline-flex;
@@ -689,8 +744,9 @@ function onUserCommand(cmd: string) {
   min-width: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: var(--content-pad);
+  padding: calc(var(--content-pad) + 4px) calc(var(--content-pad) + 8px);
   scroll-behavior: smooth;
+  background: var(--surface-canvas);
 }
 
 /* ---------- 抽屉遮罩（移动端） ---------- */
