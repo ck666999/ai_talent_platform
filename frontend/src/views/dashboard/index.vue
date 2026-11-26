@@ -531,6 +531,15 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
+  /* 画布流：卡片按内容高度自适应，不被同行最高的热力图强行拉平，
+     消除数值卡下方的大片空白（align-items 默认 stretch 是空白根因） */
+  align-items: start;
+}
+/* 数值型小卡：内容紧凑居中，不再因等高拉伸留下空盒子感 */
+.data-card.sm .card-body,
+.data-card.md .card-body {
+  padding-top: 16px;
+  padding-bottom: 18px;
 }
 .data-card.sm {
   grid-column: span 1;
