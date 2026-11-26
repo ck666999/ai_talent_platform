@@ -108,6 +108,7 @@ import { ElMessage } from 'element-plus'
 import {
   listMetrics,
   biAsk,
+  biFollowup,
   type BiMetric,
   type BiAskData,
 } from '@/api/bi'
@@ -116,6 +117,8 @@ const question = ref('')
 const asking = ref(false)
 const askResult = ref<BiAskData | null>(null)
 const history = ref<any[]>([])
+// 会话 ID：首次问数由后端生成，后续追问复用同一 ID（契约 1.14 最近 3 轮上下文）
+const sessionId = ref<string | null>(null)
 const selectedMetric = ref<BiMetric | null>(null)
 const metrics = ref<BiMetric[]>([])
 const metricGroups = ref<any[]>([])
@@ -198,8 +201,12 @@ async function doAsk() {
   }
   asking.value = true
   try {
-    const res = await biAsk(q)
+    // 首次问数走 /bi/ask；已有 sessionId 则走追问接口，保持会话上下文连续
+    const res = sessionId.value
+      ? await biFollowup(sessionId.value, q)
+      : await biAsk(q)
     askResult.value = res.data
+    if (res.data.sessionId) sessionId.value = res.data.sessionId
     if (res.data.data && res.data.data.length) {
       buildColumns(res.data.data[0])
     }
@@ -232,6 +239,7 @@ function clearQuestion() {
   selectedName.value = ''
   askResult.value = null
   tableColumns.value = []
+  sessionId.value = null // 清空即开启新会话，下一次问数重新生成 sessionId
 }
 
 function reask(q: string) {
