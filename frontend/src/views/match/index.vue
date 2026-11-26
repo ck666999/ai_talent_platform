@@ -1,8 +1,13 @@
 <template>
   <div class="page">
     <div class="page-head">
-      <h2 class="page-title">岗位匹配</h2>
-      <div class="t-xs t-tertiary">左侧选择岗位，右侧查看候选人匹配结果</div>
+      <div>
+        <h2 class="page-title">岗位匹配</h2>
+        <div class="t-xs t-tertiary">左侧选择岗位，右侧查看候选人匹配结果</div>
+      </div>
+      <el-button v-if="canCreatePosition" type="primary" @click="router.push('/positions/new')">
+        <el-icon><Plus /></el-icon>新建岗位
+      </el-button>
     </div>
 
     <div class="cols">
@@ -31,8 +36,11 @@
           </li>
         </ul>
         <div v-if="!posLoading && !positions.length" class="empty-block">
-          <div>还没有岗位</div>
-          <div class="t-xs">先在「新建岗位」里建立岗位模型</div>
+          <div>还没有已发布的岗位</div>
+          <div class="t-xs">草稿需由 HR 发布后才会出现在这里</div>
+          <el-button v-if="canCreatePosition" size="small" type="primary" plain @click="router.push('/positions/new')">
+            新建岗位
+          </el-button>
         </div>
       </div>
 
@@ -187,8 +195,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
 import {
   computeMatch,
   getMatchDetail,
@@ -198,6 +208,12 @@ import {
   type MatchListItem,
   type Position,
 } from '@/api/match'
+import { useUserStore } from '@/stores/user'
+
+const router = useRouter()
+const userStore = useUserStore()
+// 新建岗位为契约 3.2 的 position:write（业务负责人/管理员）
+const canCreatePosition = computed(() => userStore.hasPerm('position:write'))
 
 const BAND: Record<string, string> = {
   high: '高度匹配',

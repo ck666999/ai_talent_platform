@@ -65,6 +65,13 @@ const routes: Array<RouteRecordRaw> = [
         meta: { requiresAuth: true, title: '岗位匹配', perm: 'position:read' },
       },
       {
+        // 契约 3.2 POST /positions；工作台快捷入口 new_position 指向此路由（M8.1-附·P-38）
+        path: 'positions/new',
+        name: 'PositionNew',
+        component: () => import('@/views/position/new.vue'),
+        meta: { requiresAuth: true, title: '新建岗位', perm: 'position:write' },
+      },
+      {
         path: 'notices',
         name: 'Notices',
         component: () => import('@/views/notices/index.vue'),

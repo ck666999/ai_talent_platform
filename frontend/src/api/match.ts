@@ -71,6 +71,47 @@ export function listPositions(params?: { page?: number; pageSize?: number; statu
   )
 }
 
+/** ---------- 新建岗位（契约 3.2 POST /positions） ---------- */
+export interface PositionRequirementInput {
+  dimCode: string
+  minScore?: number | null
+  expectScore: number
+  weight: number
+}
+export interface PositionHardGatesInput {
+  edu?: string | null
+  workYears?: number | null
+  major?: string | null
+  certs: string[]
+  certsHardEnabled: boolean
+}
+export interface PositionSkillPrefsInput {
+  skills: string[]
+  city?: string | null
+}
+export interface PositionCreatePayload {
+  name: string
+  deptId?: string | null
+  level?: string | null
+  category: string
+  jdText?: string | null
+  hardGates?: PositionHardGatesInput | null
+  requirements: PositionRequirementInput[]
+  skillPrefs?: PositionSkillPrefsInput | null
+}
+export interface PositionCreateResult {
+  id: string
+  status: string
+}
+
+/** 创建后为草稿，需 HR 发布；权限 position:write */
+export function createPosition(payload: PositionCreatePayload) {
+  return request.post<never, { code: number; message: string; data: PositionCreateResult }>(
+    '/positions',
+    payload
+  )
+}
+
 export function computeMatch(positionId: string) {
   return request.post<never, { code: number; message: string; data: any }>('/match/compute', { positionId })
 }

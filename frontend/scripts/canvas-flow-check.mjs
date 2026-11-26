@@ -15,7 +15,7 @@ const errors = []
 
 // 所有静态业务路由（管理员全权限）；动态参数页用真实数据补
 const routes = [
-  'dashboard', 'todos', 'approvals', 'talent', 'talent/import', 'match',
+  'dashboard', 'todos', 'approvals', 'talent', 'talent/import', 'match', 'positions/new',
   'notices', 'kb/docs', 'kb/ask', 'kb/miss', 'bi', 'bi/reports',
   'orchestrate', 'system/users', 'system/depts', 'system/roles',
   'system/logs', 'system/exports', 'exam/questions', 'exam/papers',

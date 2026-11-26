@@ -37,7 +37,8 @@ const visual = await page.evaluate(() => {
 })
 check('顶栏毛玻璃生效', visual.topbarTranslucent)
 check('侧栏背景为纯白', visual.sidebarBg === 'rgb(255, 255, 255)', visual.sidebarBg)
-check('内容区为浅灰画布', visual.contentBg === 'rgb(245, 247, 251)', visual.contentBg)
+// 全站「画布流」推广后内容区改为纯白连续画布（原浅灰 #f5f7fb 为 v3 旧规范）
+check('内容区为纯白画布流', visual.contentBg === 'rgb(255, 255, 255)', visual.contentBg)
 check('选中菜单渐变浅底生效', visual.activeGradient)
 check('选中菜单左侧指示条存在', visual.activeBar)
 
