@@ -277,8 +277,12 @@ const activeMenu = computed(() => {
 })
 
 const avatarText = computed(() => (userStore.displayName || 'U').slice(0, 1))
-const showSystem = computed(
-  () => userStore.hasPerm('user:read') || userStore.hasPerm('dept:read')
+// 系统管理分组：任一子菜单权限命中即可显示（原先只看 user:read/dept:read，
+// 导致仅有 role:read 或 log:read 的角色看不到对应菜单，与路由 meta 权限不一致）
+const showSystem = computed(() =>
+  userStore.hasAnyPerm([
+    'user:read', 'dept:read', 'role:read', 'log:read', 'talent:read',
+  ])
 )
 
 // ---------- 响应式：桌面折叠 / 移动抽屉 ----------
