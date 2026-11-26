@@ -112,9 +112,12 @@
           </el-table-column>
           <el-table-column label="操作" width="220" fixed="right">
             <template #default="{ row }">
-              <el-button size="small" @click="showVersions(row)">版本历史</el-button>
-              <el-button size="small" @click="changeLevel(row)">换档位</el-button>
-              <el-button size="small" type="danger" @click="confirmArchive(row)">下架</el-button>
+              <!-- [KB-OPS] 与全站列表一致改用 link 文字按钮：实心按钮宽 204px > 单元格可用 192px 会把「下架」挤到第二行；事件与接口不变 -->
+              <div class="row-ops">
+                <el-button link size="small" @click="showVersions(row)">版本历史</el-button>
+                <el-button link size="small" @click="changeLevel(row)">换档位</el-button>
+                <el-button link size="small" type="danger" @click="confirmArchive(row)">下架</el-button>
+              </div>
             </template>
           </el-table-column>
         </el-table>
@@ -455,6 +458,17 @@ watch(
 .list-card {
   margin-bottom: 0;
   padding-top: 16px; /* 与上传段拉开呼吸，靠细线而非卡片边界分区 */
+}
+/* [KB-OPS] 操作列强制一行：抵消 Element Plus 相邻按钮默认 12px 外边距，改用 8px gap */
+.row-ops {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.row-ops :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 .doc-title {
   font-weight: 600;
