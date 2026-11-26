@@ -1,6 +1,11 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
+
+// 后端端口可能被同机的其他项目占用，允许用 frontend/.env.local 的 VITE_API_TARGET 覆盖；
+// 默认仍是 8012，其他人/其他环境无需任何改动。
+const env = loadEnv(process.env.NODE_ENV || 'development', process.cwd(), '')
+const apiTarget = env.VITE_API_TARGET || 'http://127.0.0.1:8012'
 
 export default defineConfig({
   plugins: [vue()],
@@ -30,10 +35,11 @@ export default defineConfig({
     host: true,
     // 开发环境直连本机后端（后端在 8012，前端 baseURL 用相对路径 /api/v1 走代理，
     // 这样不需要在前端写死后端地址，也避开浏览器 CORS 预检）
-    // 注：8010 是 mock ERP、8011 已被另一个带自动重载的 Replenishment Agent 占用，故本平台改用 8012
+    // 注：8010 是 mock ERP、8011 及 8012 都可能被另一个 Replenishment Agent 项目占用，
+    // 端口冲突时在 frontend/.env.local 写 VITE_API_TARGET=http://127.0.0.1:<端口> 即可切换（默认 8012）
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8012',
+        target: apiTarget,
         changeOrigin: true,
       },
     },
