@@ -55,12 +55,12 @@ CARD_META = {
     "gap_heatmap": {
         "title": "能力缺口热力图", "unit": None, "size": "lg",
         "emptyText": "还没有测评数据，缺口热力图需要至少 3 人的能力分",
-        "emptyAction": {"text": "发起测评", "url": "/exam/tasks/new"},
+        "emptyAction": {"text": "发起测评", "url": "/exam/tasks"},
     },
     "exam_coverage": {
         "title": "测评覆盖率", "unit": "%", "size": "sm",
         "emptyText": "本月还没有测评记录",
-        "emptyAction": {"text": "发起测评", "url": "/exam/tasks/new"},
+        "emptyAction": {"text": "发起测评", "url": "/exam/tasks"},
     },
     "dept_headcount": {
         "title": "本部门在库人数", "unit": "人", "size": "sm",
@@ -80,7 +80,7 @@ CARD_META = {
     "team_gap_top3": {
         "title": "团队缺口 TOP3", "unit": None, "size": "md",
         "emptyText": "团队还没有测评数据",
-        "emptyAction": {"text": "发起测评", "url": "/exam/tasks/new"},
+        "emptyAction": {"text": "发起测评", "url": "/exam/tasks"},
     },
     "pending_training": {
         "title": "待确认培训", "unit": "条", "size": "sm",
@@ -106,9 +106,9 @@ CARD_META = {
 
 QUICK_META = {
     "new_position": ("新建岗位", "/positions/new", "position:write"),
-    "launch_exam": ("发起测评", "/exam/tasks/new", "exam:task"),
+    "launch_exam": ("发起测评", "/exam/tasks", "exam:task"),
     "ask_bi": ("智能问数", "/bi", "bi:ask"),
-    "kb": ("知识库", "/kb", "kb:read"),
+    "kb": ("知识库", "/kb/docs", "kb:read"),
     "bulk_import": ("批量导入", "/talent/import", "talent:import"),
     "search": ("档案检索", "/talent", "talent:read"),
     "dup_handle": ("查重处理", "/talent/duplicate", "talent:write"),
