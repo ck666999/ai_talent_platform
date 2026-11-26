@@ -686,3 +686,110 @@ button:focus-visible,
     height: 18px;
   }
 }
+
+/* ============================================================
+   画布流 Canvas Flow（方案 A · 全站统一）
+   ------------------------------------------------------------
+   目标：去卡片外壳、连续白底画布、细线分区，替代"一块一块"的卡片感。
+   范围：仅作用于 .content 内的业务页（登录页/H5/404 不在此容器，不受影响）。
+   回退：删除本区块即可恢复原卡片式布局，各页面模板/脚本零改动。
+   特异性：用 body .content 前缀压过各页 scoped 的 .page/.page-head/.card 覆盖。
+   ============================================================ */
+
+/* 内容区：浅灰画布 → 纯白画布 */
+body .layout .content {
+  background: #fff;
+}
+
+/* 页面骨架：取消 1320px 限宽、白底铺满、统一留白 */
+body .content .page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: calc(var(--content-pad) + 4px) calc(var(--content-pad) + 8px) 32px;
+  min-height: calc(100vh - var(--header-h));
+  background: #fff;
+}
+
+/* 页头：细线分区，取消各页自带的 12~16px 下边距 */
+body .content .page > .page-head {
+  margin-bottom: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+/* 卡片统一去壳：透明 + 无边框 + 无阴影 + 无圆角 */
+body .content .card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+body .content .card > .card-body {
+  padding: 0;
+}
+body .content .card > .card-head {
+  min-height: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+
+/* 统计块去壳 + 浅色带竖线分栏（承接试点培训页效果） */
+body .content .stat-grid {
+  gap: 0;
+  margin: 16px 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+body .content .stat-tile {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 var(--space-4);
+}
+body .content .stat-tile:first-child {
+  padding-left: 0;
+}
+body .content .stat-tile + .stat-tile {
+  border-left: 1px solid var(--border-light);
+}
+
+/* 例外：用户管理页用 .user-list-page 根类 + el-card，纳入同一套画布流 */
+body .content .user-list-page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: calc(var(--content-pad) + 4px) calc(var(--content-pad) + 8px) 32px;
+  min-height: calc(100vh - var(--header-h));
+  background: #fff;
+}
+body .content .user-list-page > .page-header {
+  margin-bottom: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+body .content .user-list-page .el-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+body .content .user-list-page .el-card > .el-card__body {
+  padding: 14px 0;
+}
+
+/* 小屏适配：统计带改为两列网格，去掉竖线（竖线在换行后会错位） */
+@media (max-width: 900px) {
+  body .content .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 0;
+  }
+  body .content .stat-tile + .stat-tile {
+    border-left: none;
+  }
+  body .content .stat-tile:nth-child(even) {
+    border-left: 1px solid var(--border-light);
+  }
+}

@@ -398,49 +398,15 @@ watch(
 </script>
 
 <style scoped>
-/* ===== [样张 A · 无卡画布流] 仅本页生效：去卡片外壳 + 连续白底画布 =====
-   说明：以下规则只在本组件 scoped 作用域内生效，不改全局令牌、不改模板与脚本。
-   回退方式：删除本段带「样张 A」注释的规则即可恢复原卡片样式。 */
-.page {
-  max-width: none;
-  /* 负 margin 抵消内容区 padding，让白底画布铺满，避免又出现一块白板 */
-  margin: calc(var(--content-pad) * -1);
-  padding: var(--content-pad) calc(var(--content-pad) + 8px) 32px;
-  min-height: calc(100vh - var(--header-h) - var(--content-pad));
-  background: #fff;
-}
-/* 卡片统一去壳：透明背景 + 无边框 + 无阴影，改为连续内容流 */
-.page :deep(.card) {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-}
-.page :deep(.card-body) {
-  padding: 0;
-}
-.page :deep(.card-head) {
-  min-height: 0;
-  padding: 0;
-  border-bottom: none;
-}
+/* 画布流样式已收敛到全局 src/styles/index.css（body .content 作用域），本页无需重复覆盖 */
 
-.page-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: 0;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border-light);
-}
 .page-title {
   margin: 0;
   font-size: var(--font-xl);
   font-weight: 600;
 }
 .upload-card {
-  /* 样张 A：上传区改为带自身内边距的内容段，底部细线分区 */
-  margin-bottom: 0;
+  /* 上传段底部细线分区（全局去壳不提供模块间分隔） */
   padding: 16px 0;
   border-bottom: 1px solid var(--border-light);
 }
@@ -449,7 +415,7 @@ watch(
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 0; /* 样张 A：外层已给内边距，这里归零避免双层留白 */
+  padding: 0; /* 外层上传段已给内边距，这里归零避免双层留白 */
 }
 .fold-arrow {
   margin-left: auto;
@@ -473,7 +439,7 @@ watch(
   gap: 12px;
   flex-wrap: wrap;
   align-items: center;
-  padding-top: 14px; /* 样张 A：补偿 card-body 归零后的段内间距 */
+  padding-top: 14px; /* 补偿全局 card-body 归零后的段内间距 */
 }
 .upload-form :deep(.el-form-item) {
   flex: 1 1 200px;
@@ -488,7 +454,7 @@ watch(
 }
 .list-card {
   margin-bottom: 0;
-  padding-top: 16px; /* 样张 A：与上传段拉开呼吸，靠细线而非卡片边界分区 */
+  padding-top: 16px; /* 与上传段拉开呼吸，靠细线而非卡片边界分区 */
 }
 .doc-title {
   font-weight: 600;
