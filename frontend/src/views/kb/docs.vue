@@ -12,14 +12,19 @@
           ⬆ 上传文档
         </el-button>
         <span class="t-xs t-tertiary">支持 PDF / Word / TXT / Markdown · 自动切片向量化 · 上传即生效</span>
-        <el-icon class="fold-arrow" :class="{ open: uploadOpen }"><ArrowDown /></el-icon>
+        <el-icon
+          class="fold-arrow"
+          :class="{ open: uploadOpen }"
+          title="展开 / 收起上传区"
+          @click="uploadOpen = !uploadOpen"
+        ><ArrowDown /></el-icon>
       </div>
       <div v-show="uploadOpen" class="card-body">
         <el-form :model="uploadForm" label-width="90px" class="upload-form">
           <el-form-item label="文件">
             <el-input
               v-model="uploadForm.fileName"
-              placeholder="选择文件（PDF / Word / TXT / Markdown）"
+              placeholder="选择文件"
               readonly
               clickable
               @click="() => fileInput?.click()"
@@ -419,8 +424,17 @@ watch(
 }
 .fold-arrow {
   margin-left: auto;
+  margin-right: -6px; /* 抵消 padding，维持原右对齐位置 */
+  padding: 6px; /* 扩大点击热区，视觉图标位置不变 */
+  border-radius: var(--radius-sm);
   color: var(--text-tertiary);
-  transition: transform var(--dur-fast) ease;
+  cursor: pointer; /* 明确可点击 */
+  transition: transform var(--dur-fast) ease, background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+.fold-arrow:hover {
+  background: var(--bg-hover);
+  color: var(--color-primary);
 }
 .fold-arrow.open {
   transform: rotate(180deg);
