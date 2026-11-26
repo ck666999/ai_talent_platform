@@ -333,16 +333,59 @@ onMounted(reload)
 </script>
 
 <style scoped>
+/* ===== [样张 A · 无卡画布流] 仅本页生效：去卡片外壳 + 连续白底画布 =====
+   回退方式：删除本段带「样张 A」注释的规则即可恢复原卡片样式。 */
 .page {
-  max-width: var(--page-max);
+  max-width: none;
+  margin: calc(var(--content-pad) * -1);
+  padding: var(--content-pad) calc(var(--content-pad) + 8px) 32px;
+  min-height: calc(100vh - var(--header-h) - var(--content-pad));
+  background: #fff;
 }
+.page-head {
+  margin-bottom: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+/* 样张 A：统计块去壳，改为一条浅色带内用竖线分栏 */
+.page :deep(.stat-grid) {
+  gap: 0;
+  margin: 16px 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+.page :deep(.stat-tile) {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0 var(--space-4);
+  box-shadow: none;
+}
+.page :deep(.stat-tile:first-child) {
+  padding-left: 0;
+}
+.page :deep(.stat-tile + .stat-tile) {
+  border-left: 1px solid var(--border-light);
+}
+
+/* 样张 A：表格卡去壳，靠上方筛选区分区 */
+.page :deep(.card) {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.page :deep(.card-body) {
+  padding: 0;
+}
+
 .page-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
-  margin-bottom: 14px;
 }
 
 .sum-sep {
@@ -355,7 +398,7 @@ onMounted(reload)
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 14px; /* 样张 A：与表格区拉开呼吸 */
 }
 
 .rec-name {
