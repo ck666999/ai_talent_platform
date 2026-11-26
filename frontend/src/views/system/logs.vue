@@ -25,10 +25,12 @@
         </el-select>
         <el-select v-model="action" placeholder="动作" clearable style="width: 110px" @change="reload">
           <el-option label="查询 read" value="read" />
+          <el-option label="查询 query" value="query" />
           <el-option label="新增 create" value="create" />
           <el-option label="修改 update" value="update" />
           <el-option label="删除 delete" value="delete" />
           <el-option label="导出 export" value="export" />
+          <el-option label="登录 login" value="login" />
         </el-select>
         <el-select v-model="result" placeholder="结果" clearable style="width: 110px" @change="reload">
           <el-option label="成功" value="success" />
@@ -77,7 +79,7 @@
           </el-table-column>
           <el-table-column label="对象" min-width="200">
             <template #default="{ row }">
-              <span class="t-sm">{{ row.targetType || '—' }}</span>
+              <span class="t-sm">{{ targetName(row.targetType) }}</span>
               <span v-if="row.targetId" class="t-xs t-tertiary mono"> #{{ row.targetId }}</span>
             </template>
           </el-table-column>
@@ -138,10 +140,33 @@ const MODULES = [
 ]
 const ACTION_LABELS: Record<string, string> = {
   read: '查询',
+  query: '查询',
   create: '新增',
   update: '修改',
   delete: '删除',
   export: '导出',
+  login: '登录',
+}
+const TARGET_LABELS: Record<string, string> = {
+  talent: '人才档案',
+  auth: '登录认证',
+  'auth-applications': '权限申请',
+  positions: '岗位模型',
+  kb: '知识库',
+  bi: '问数/报告',
+  match: '人岗匹配',
+  training: '培训任务',
+  orchestrate: '任务编排',
+  export: '数据导出',
+  logs: '操作日志',
+  notices: '通知公告',
+  h5: 'H5 邀请',
+  h5_candidate: '候选人档案',
+  parse: '简历解析',
+}
+function targetName(t: string | null | undefined) {
+  if (!t) return '—'
+  return TARGET_LABELS[t] || t
 }
 
 const rows = ref<OperationLogItem[]>([])

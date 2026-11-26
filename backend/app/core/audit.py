@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import time
+import uuid
 from typing import Optional
 
 from starlette.concurrency import run_in_threadpool
@@ -195,7 +196,8 @@ def write_audit(
             result=result,
             ip=(ip or None) and ip[:45],
             ua=(ua or None) and ua[:256],
-            trace_id=(trace_id or None) and trace_id[:64],
+            # 绝大多数请求不携带 X-Trace-Id，兜底生成本地追踪号，避免日志追踪号列恒为空
+            trace_id=((trace_id or None) or uuid.uuid4().hex[:16])[:64],
         ))
         db.commit()
     except Exception as exc:  # noqa: BLE001 - 审计绝不能让业务失败
