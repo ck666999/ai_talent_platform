@@ -69,6 +69,24 @@ check('数值与关键文案保留',
   m.cards.some(c => c.title === '在职与净增') && m.cards.some(c => c.title === '能力缺口热力图'))
 check('无 JS 运行错误', errors.length === 0, errors[0] || '')
 
+// hover 不再浮起白卡（用户截图根因）：鼠标移到首卡，阴影/位移必须为 none
+await page.mouse.move(5, 5)
+await new Promise(r => setTimeout(r, 120))
+const cardBox = await page.evaluate(() => {
+  const r = document.querySelector('.data-card').getBoundingClientRect()
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+})
+await page.mouse.move(cardBox.x, cardBox.y)
+await new Promise(r => setTimeout(r, 250))
+const hov = await page.evaluate(() => {
+  const cs = getComputedStyle(document.querySelector('.data-card'))
+  return { shadow: cs.boxShadow, transform: cs.transform, bg: cs.backgroundColor }
+})
+check('hover 无白卡阴影（refresh 后不再浮现）', hov.shadow === 'none', `shadow=${hov.shadow}`)
+check('hover 无上浮位移', hov.transform === 'none', `transform=${hov.transform}`)
+check('hover 仍有轻量底色反馈', hov.bg === 'rgb(243, 244, 246)', `bg=${hov.bg}`)
+await page.mouse.move(5, 5)
+
 await page.screenshot({ path: 'screenshots/dashboard-cards-fixed.png' })
 console.log(`\nRESULT ${pass}/${pass + fail}`)
 await browser.close()

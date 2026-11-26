@@ -551,13 +551,12 @@ onMounted(async () => {
   grid-column: span 2;
 }
 .data-card {
-  transition: box-shadow var(--dur-base) var(--ease-out),
-    border-color var(--dur-fast) ease, transform var(--dur-base) var(--ease-out);
+  transition: background-color var(--dur-fast) ease;
 }
+/* 画布流：数据卡不可点击，hover 不再浮起白卡（阴影+上浮会破坏白底连续画布，
+   且被误认为可点）。仅用极淡底色提示信息区域，保持去壳一致。 */
 .data-card:hover {
-  box-shadow: var(--shadow-hover);
-  border-color: var(--border-strong);
-  transform: translateY(-1px);
+  background: var(--bg-hover);
 }
 
 /* ---------- 快捷入口 ---------- */
