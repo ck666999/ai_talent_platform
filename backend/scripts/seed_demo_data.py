@@ -117,11 +117,25 @@ def clean(cur) -> dict:
         dele("kb_document", f"id IN ({ph})", pa)
 
     # 3) 测评 / 培训 / 待办 / 通知 / 试卷（按标记）
+    # 待办/通知额外覆盖「系统自动联动生成」的行：访问工作台/培训页时后端会按业务数据
+    # 自动生成「档案待补录：demo_张三」「【需立即处理】demo_...」等，标题前缀是中文，
+    # 仅用 LEFT(title,5) 会漏删，--clean 后会留下引用已删档案的孤儿。
+    # 用 LOCATE('demo_', ...) 字面量匹配（LIKE 里的 '_' 是通配符，会误伤基线的
+    # 「ORCH-DEMO-001」），再叠加 id > 基线最大 id，双重保险绝不触碰原有行。
+    cur.execute("SELECT COALESCE(MAX(id),0) FROM todo_item WHERE LOCATE('demo_', title)=0")
+    base_todo_max = cur.fetchone()[0]
+    cur.execute("SELECT COALESCE(MAX(id),0) FROM notification WHERE LOCATE('demo_', title)=0")
+    base_notice_max = cur.fetchone()[0]
     dele("exam_task", "LEFT(batch_name,5)=%s", (PREFIX,))
     dele("exam_paper", "LEFT(name,5)=%s", (PREFIX,))
     dele("training_record", "LEFT(name,5)=%s", (PREFIX,))
-    dele("todo_item", "LEFT(title,5)=%s", (PREFIX,))
-    dele("notification", "LEFT(title,5)=%s", (PREFIX,))
+    dele("todo_item",
+         "LEFT(title,5)=%s OR biz_id BETWEEN 990001 AND 990018 "
+         "OR (LOCATE('demo_', title) > 0 AND id > %s)",
+         (PREFIX, base_todo_max))
+    dele("notification",
+         "LEFT(title,5)=%s OR (LOCATE('demo_', title) > 0 AND id > %s)",
+         (PREFIX, base_notice_max))
 
     # 4) 岗位要求 -> 岗位
     if positions:
