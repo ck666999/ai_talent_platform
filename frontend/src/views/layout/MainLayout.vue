@@ -669,10 +669,19 @@ function onUserCommand(cmd: string) {
   align-items: center;
   gap: 6px;
 }
+.menu-badge {
+  /* 角标改为内联显示后必须自己管垂直对齐：
+     父级菜单项 line-height 为 42px，若沿用会把角标基线压到行底（实测下沉 12px） */
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  vertical-align: middle;
+}
 .menu-badge :deep(.el-badge__content) {
   position: static;
   transform: none;
   border: none;
+  vertical-align: middle;
 }
 
 .content {
