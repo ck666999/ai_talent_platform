@@ -132,7 +132,7 @@
 import { reactive, ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { createTask, listTasks, listPapers, type TaskCreateRequest, type PaperItem } from '@/api/exam'
+import { createTask, listTasks, listPapers, deleteTask as apiDeleteTask, type TaskCreateRequest, type PaperItem } from '@/api/exam'
 
 const route = useRoute()
 const paperOptions = ref<PaperItem[]>([])
@@ -271,11 +271,17 @@ function copyLink(row: any) {
 
 async function deleteTask(id: string) {
   try {
-    await ElMessageBox.confirm('确定删除该测评任务吗？', '删除任务', { type: 'warning' })
+    await ElMessageBox.confirm('确定作废该测评任务吗？未提交的任务将不可继续答题。', '作废任务', { type: 'warning' })
   } catch {
     return
   }
-  ElMessage.warning('删除功能开发中，请联系管理员')
+  try {
+    await apiDeleteTask(id)
+    ElMessage.success('已作废')
+    await reload()
+  } catch {
+    /* 拦截器已提示（已提交任务会被后端拒绝） */
+  }
 }
 
 async function loadPaperOptions() {

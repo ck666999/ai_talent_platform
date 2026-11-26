@@ -143,6 +143,16 @@ def create_tasks(
     return ApiResponse(code=0, data=data)
 
 
+@router.delete("/tasks/{task_id}", summary="作废测评任务（软删除）")
+def delete_task(
+    task_id: int,
+    db: Session = Depends(get_db),
+    user=Depends(require_perm("exam:task")),
+):
+    ExamTaskService(db).delete_task(task_id)
+    return ApiResponse(code=0, data=None)
+
+
 @router.get("/tasks/{task_id}/link", summary="获取答题链接")
 def get_task_link(
     task_id: int,

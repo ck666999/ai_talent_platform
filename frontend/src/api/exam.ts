@@ -194,6 +194,12 @@ export function getTaskLink(taskId: string | number) {
   )
 }
 
+export function deleteTask(taskId: string | number) {
+  return request.delete<never, { code: number; message: string; data: null }>(
+    `/exam/tasks/${taskId}`
+  )
+}
+
 // ---------- 答题页：凭 token 取题 / 提交（无登录态） ----------
 export interface AnswerQuestionOption {
   key: string

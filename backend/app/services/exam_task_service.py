@@ -249,6 +249,24 @@ class ExamTaskService:
         }
 
     # ---------- 50-附 凭 token 取题（答题页用，不含答案） ----------
+    def delete_task(self, task_id: int) -> None:
+        """作废测评任务（软删除：status=expired，保留审计与答卷关联）。
+
+        只允许作废未提交的任务（pending/running）——已进入 submitted 及之后
+        状态的任务已有答卷/评级，作废会让这些记录变成孤儿。
+        """
+        task = self.db.query(ExamTask).filter(ExamTask.id == task_id).first()
+        if not task:
+            raise AppException(status_code=404, detail="测评任务不存在", code="40401")
+        if task.status not in ("pending", "running"):
+            raise AppException(
+                status_code=409,
+                detail=f"任务状态为 {task.status}，已提交的任务不能删除",
+                code="40900",
+            )
+        task.status = "expired"
+        self.db.commit()
+
     def get_paper_by_token(self, token: str) -> dict:
         """被测评者打开答题链接时取题目。
 
