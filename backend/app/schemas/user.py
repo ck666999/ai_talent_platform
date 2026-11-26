@@ -1,6 +1,6 @@
 """
-用户 Schema - 对应接口契约 1.4-1.6
-GET /users, POST /users, PUT /users/{id}
+用户 Schema - 对应接口契约 1.4-1.6 及 1.6.1
+GET /users, POST /users, PUT /users/{id}, DELETE /users/{id}
 """
 import re
 
@@ -92,4 +92,12 @@ class UserUpdateResponse(BaseModel):
     code: int = 0
     message: str = "success"
     data: None = None
+    trace_id: Optional[str] = None
+
+
+class UserDeleteResponse(BaseModel):
+    """DELETE /users/{id} 响应（契约 1.6.1）"""
+    code: int = 0
+    message: str = "success"
+    data: Optional[dict] = None
     trace_id: Optional[str] = None

@@ -1,7 +1,6 @@
 """
-用户路由 - 对应接口契约 1.4-1.6
-GET /users, POST /users, PUT /users/{id}
-系统不提供删除用户，只有 status=disabled
+用户路由 - 对应接口契约 1.4-1.6 及 1.6.1
+GET /users, POST /users, PUT /users/{id}, DELETE /users/{id}
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -14,6 +13,7 @@ from app.schemas.user import (
     UserCreateResponse,
     UserUpdateRequest,
     UserUpdateResponse,
+    UserDeleteResponse,
 )
 from app.core.deps import get_current_user, require_perm
 from typing import Optional
@@ -94,3 +94,21 @@ def update_user(
         raise HTTPException(status_code=500, detail="更新用户失败")
 
     return UserUpdateResponse(code=0, message="success", data=None, trace_id=None)
+
+
+@router.delete("/{user_id}", response_model=UserDeleteResponse, summary="删除用户")
+def delete_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(require_perm("user:write")),
+):
+    """删除用户（契约 1.6.1）：软删除 + 立即禁用 + 剥离角色，写操作由全局中间件审计"""
+    service = UserService(db)
+    try:
+        result = service.delete_user(user_id, operator_id=int(current_user.id))
+    except Exception as e:
+        if hasattr(e, "status_code") and e.status_code in (404, 409):
+            raise e
+        raise HTTPException(status_code=500, detail="删除用户失败")
+
+    return UserDeleteResponse(code=0, message="success", data=result, trace_id=None)

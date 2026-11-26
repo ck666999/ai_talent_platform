@@ -149,7 +149,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listUsers, createUser, updateUser, type UserItem } from '@/api/user'
+import { listUsers, createUser, updateUser, deleteUser as deleteUserApi, type UserItem } from '@/api/user'
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
@@ -338,12 +338,17 @@ async function toggleStatus(row: any) {
 }
 
 async function deleteUser(row: any) {
-  if (!confirm('确定删除该用户吗？')) return
+  if (!confirm(`确定删除用户「${row.username}（${row.real_name}）」吗？\n删除后账号立即停用、从列表移除，且不可恢复。`)) return
   try {
-    // DELETE 接口暂未实现，提示
-    ElMessage.warning('删除功能开发中，请联系管理员')
-  } catch (e: any) {
-    ElMessage.error(e.message || '删除失败')
+    const res = await deleteUserApi(row.id)
+    ElMessage.success(`已删除用户「${res.data?.username || row.username}」`)
+    // 删掉当前页最后一条时回退一页，避免停在空列表
+    if (tableData.value.length === 1 && searchForm.page > 1) {
+      searchForm.page -= 1
+    }
+    await fetchUsers()
+  } catch {
+    // 4xx/5xx 的后端提示已由 api/index.ts 响应拦截器统一弹出，避免重复提示
   }
 }
 </script>

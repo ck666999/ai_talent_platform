@@ -1,6 +1,6 @@
 /**
- * 用户管理 API - 对应接口契约 1.4-1.6
- * GET /users, POST /users, PUT /users/{id}
+ * 用户管理 API - 对应接口契约 1.4-1.6 及 1.6.1
+ * GET /users, POST /users, PUT /users/{id}, DELETE /users/{id}
  */
 import request from '@/api/index'
 
@@ -79,4 +79,19 @@ export function createUser(data: UserCreateRequest) {
  */
 export function updateUser(userId: string | number, data: UserUpdateRequest) {
   return request.put<never, { code: number; message: string; data: null; trace_id?: string }>(`/users/${userId}`, data)
+}
+
+export interface UserDeleteResult {
+  id: string
+  username: string
+  revoked_roles: number
+  status: string
+  deleted_at: string
+}
+
+/**
+ * 删除用户（契约 1.6.1）：软删除 + 立即禁用 + 剥离角色
+ */
+export function deleteUser(userId: string | number) {
+  return request.delete<never, { code: number; message: string; data: UserDeleteResult; trace_id?: string }>(`/users/${userId}`)
 }

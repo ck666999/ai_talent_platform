@@ -1,7 +1,8 @@
 """
-用户服务 - 对应接口契约 1.4-1.6
-GET /users, POST /users, PUT /users/{id}
+用户服务 - 对应接口契约 1.4-1.6 及 1.6.1
+GET /users, POST /users, PUT /users/{id}, DELETE /users/{id}
 """
+from datetime import datetime
 from sqlalchemy.orm import Session
 from app.models.sys_user import SysUser
 from app.models.sys_role import SysRole
@@ -164,3 +165,67 @@ class UserService:
         self.db.commit()
         self.db.refresh(user)
         return user
+
+    def delete_user(self, user_id: int, operator_id: Optional[int] = None) -> dict:
+        """删除用户（契约 1.6.1）。
+
+        采用软删除而非物理 DELETE：库中有 31 列逻辑引用 user_id（操作日志、
+        通知、测评创建人、部门负责人等），物理删除会留下大量孤儿数据且不可回滚。
+        业务效果上账号立即失效：status=disabled + 剥离全部角色 + deleted_at，
+        列表查询统一过滤 deleted_at IS NULL，用户随即不可见；旧 token 也会因
+        status != active 被 get_current_user 拒绝。
+        """
+        user = (
+            self.db.query(SysUser)
+            .filter(SysUser.id == user_id, SysUser.deleted_at.is_(None))
+            .first()
+        )
+        if not user:
+            raise AppException(status_code=404, detail="用户不存在或已删除", code="40401")
+
+        if operator_id is not None and int(operator_id) == int(user.id):
+            raise AppException(status_code=409, detail="不能删除当前登录账号", code="40901")
+
+        # 保护：不允许删除最后一个可用的系统管理员，否则系统失去管理入口
+        admin_role_id = (
+            self.db.query(SysRole.id).filter(SysRole.code == "sys_admin").scalar()
+        )
+        if admin_role_id and self.db.query(SysUserRole).filter(
+            SysUserRole.user_id == user_id,
+            SysUserRole.role_id == admin_role_id,
+        ).first():
+            active_admins = (
+                self.db.query(SysUser.id)
+                .join(SysUserRole, SysUserRole.user_id == SysUser.id)
+                .filter(
+                    SysUserRole.role_id == admin_role_id,
+                    SysUser.status == "active",
+                    SysUser.deleted_at.is_(None),
+                )
+                .distinct()
+                .count()
+            )
+            if active_admins <= 1:
+                raise AppException(
+                    status_code=409,
+                    detail="不能删除最后一个系统管理员",
+                    code="40902",
+                )
+
+        now = datetime.now()
+        revoked = (
+            self.db.query(SysUserRole)
+            .filter(SysUserRole.user_id == user_id)
+            .delete(synchronize_session=False)
+        )
+        user.status = "disabled"
+        user.deleted_at = now
+        self.db.commit()
+
+        return {
+            "id": str(user.id),
+            "username": user.username,
+            "revoked_roles": revoked,
+            "status": "disabled",
+            "deleted_at": now.isoformat(),
+        }
