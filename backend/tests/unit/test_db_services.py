@@ -1,50 +1,59 @@
 """需要 MySQL 的集成级单元测试：日志留存清理 + 邀请链接服务。
 
-talent-mysql 容器不可用时整文件 SKIP，CI 里由 service 容器提供。
+数据库配置与 app.core.config / SessionLocal 同源：环境变量 > backend/.env > 容器默认值。
+本地 .env 切换到本机 3306 后测试自动跟随，避免「写旧库、读新库」导致假失败。
 """
 import hashlib
 import os
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 
 pytest.importorskip("pymysql", reason="pymysql 未安装")
 
 
+def _db_config() -> dict:
+    """环境变量优先，其次读 backend/.env，最后回落到容器默认值（CI 可用环境变量覆盖）。"""
+    env = {}
+    p = Path(__file__).resolve().parents[2] / ".env"
+    if p.exists():
+        for ln in p.read_text(encoding="utf-8").splitlines():
+            ln = ln.strip()
+            if ln and not ln.startswith("#") and "=" in ln:
+                k, _, v = ln.partition("=")
+                env[k.strip()] = v.strip()
+    return {
+        "host": os.getenv("MYSQL_HOST", env.get("MYSQL_HOST", "127.0.0.1")),
+        "port": int(os.getenv("MYSQL_PORT", env.get("MYSQL_PORT", "3307"))),
+        "user": os.getenv("MYSQL_USER", env.get("MYSQL_USER", "talent")),
+        "password": os.getenv("MYSQL_PASSWORD", env.get("MYSQL_PASSWORD", "talent_dev_pwd")),
+        "database": os.getenv("MYSQL_DB", env.get("MYSQL_DB", "talent_db")),
+    }
+
+
 def _db_available() -> bool:
     try:
         import pymysql
 
-        conn = pymysql.connect(
-            host=os.getenv("MYSQL_HOST", "127.0.0.1"),
-            port=int(os.getenv("MYSQL_PORT", "3307")),
-            user="talent", password="talent_dev_pwd", database="talent_db",
-            connect_timeout=3,
-        )
+        conn = pymysql.connect(connect_timeout=3, **_db_config())
         conn.close()
         return True
     except Exception:
         return False
 
 
-pytestmark = pytest.mark.skipif(not _db_available(), reason="MySQL(talent-mysql:3307) 不可用")
+pytestmark = pytest.mark.skipif(not _db_available(), reason="MySQL 不可用（按环境变量或 backend/.env 探测）")
 
 
 # ============================================================
 # 日志留存清理（R-005）
 # ============================================================
 def _conn():
-    """与 _db_available() 同一套环境变量口径，避免探测通过但连接打偏端口。"""
+    """与 _db_available() / SessionLocal 同一套连接口径。"""
     import pymysql
 
-    return pymysql.connect(
-        host=os.getenv("MYSQL_HOST", "127.0.0.1"),
-        port=int(os.getenv("MYSQL_PORT", "3307")),
-        user=os.getenv("MYSQL_USER", "talent"),
-        password=os.getenv("MYSQL_PASSWORD", "talent_dev_pwd"),
-        database=os.getenv("MYSQL_DB", "talent_db"),
-        charset="utf8mb4",
-    )
+    return pymysql.connect(charset="utf8mb4", **_db_config())
 
 
 def _exec(sql):
