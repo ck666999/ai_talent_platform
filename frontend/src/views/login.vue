@@ -43,8 +43,9 @@
           </el-button>
         </el-form>
 
-        <div class="demo">
-          <div class="demo-title">演示账号（密码均为 demo1234）</div>
+        <!-- 演示账号入口：仅开发/演示环境显示；生产构建自动隐藏，避免暴露演示凭据 -->
+        <div v-if="showDemoAccounts" class="demo">
+          <div class="demo-title">演示账号（密码均为 {{ demoPassword }}）</div>
           <div class="demo-chips">
             <div
               v-for="a in accounts"
@@ -72,7 +73,18 @@ const userStore = useUserStore()
 const router = useRouter()
 const route = useRoute()
 
-const form = reactive({ username: 'hrlead', password: 'demo1234' })
+// 演示凭据集中在此，便于部署时替换；后端 seed 口令与回归脚本仍用 demo1234
+const demoPassword = 'demo1234'
+/**
+ * 演示账号入口可见性：
+ * - 开发/演示构建：默认显示（现有行为不变）
+ * - 生产构建（import.meta.env.PROD）：默认隐藏；如需在演示环境保留，显式配置 VITE_SHOW_DEMO_ACCOUNTS=true
+ */
+const showDemoAccounts = import.meta.env.PROD
+  ? import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true'
+  : import.meta.env.VITE_SHOW_DEMO_ACCOUNTS !== 'false'
+
+const form = reactive({ username: 'hrlead', password: demoPassword })
 const loading = ref(false)
 
 const accounts = [
@@ -85,7 +97,7 @@ const accounts = [
 
 function pick(username: string) {
   form.username = username
-  form.password = 'demo1234'
+  form.password = demoPassword
 }
 
 async function submit() {
