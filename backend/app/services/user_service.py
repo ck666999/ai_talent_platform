@@ -109,7 +109,8 @@ class UserService:
             password_hash=get_password_hash(user_in.init_password or "default1234"),
             phone=user_in.phone,
             email=user_in.email,
-            dept_id=int(user_in.dept_id),
+            # 部门是可选字段：空字符串/None 一律存 NULL，避免 int('') 抛异常
+            dept_id=int(user_in.dept_id) if str(user_in.dept_id or '').strip().isdigit() else None,
             status="active",
         )
         self.db.add(user)
@@ -156,6 +157,8 @@ class UserService:
                     self.db.add(SysUserRole(user_id=user_id, role_id=role.id))
 
         for field, value in update_data.items():
+            if field == "dept_id":
+                value = int(value) if str(value or '').strip().isdigit() else None
             setattr(user, field, value)
 
         self.db.commit()

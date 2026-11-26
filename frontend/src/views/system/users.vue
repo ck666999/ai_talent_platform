@@ -87,6 +87,62 @@
         />
       </div>
     </el-card>
+
+    <!-- 新建/编辑用户弹窗 -->
+    <el-dialog
+      v-model="dialogVisible"
+      :title="dialogMode === 'create' ? '新建用户' : '编辑用户'"
+      width="480px"
+      :close-on-click-modal="false"
+      @closed="resetForm"
+    >
+      <el-form :model="form" label-width="90px">
+        <el-form-item label="账号" required>
+          <el-input
+            v-model="form.username"
+            placeholder="至少 4 位，唯一"
+            :disabled="dialogMode === 'edit'"
+          />
+          <div v-if="dialogMode === 'edit'" class="form-hint">账号创建后不可修改</div>
+        </el-form-item>
+        <el-form-item label="姓名" required>
+          <el-input v-model="form.real_name" placeholder="真实姓名" />
+        </el-form-item>
+        <el-form-item label="手机号">
+          <el-input v-model="form.phone" placeholder="选填" />
+        </el-form-item>
+        <el-form-item label="邮箱">
+          <el-input v-model="form.email" placeholder="选填" />
+        </el-form-item>
+        <el-form-item label="部门ID">
+          <el-input v-model="form.dept_id" placeholder="选填" />
+        </el-form-item>
+        <el-form-item label="角色" required>
+          <el-checkbox-group v-model="form.role_codes">
+            <el-checkbox v-for="r in roles" :key="r.code" :value="r.code" :label="r.code">
+              {{ r.name }}
+            </el-checkbox>
+          </el-checkbox-group>
+        </el-form-item>
+        <el-form-item v-if="dialogMode === 'create'" label="初始口令">
+          <el-input v-model="form.init_password" placeholder="选填，≥8 位且含字母和数字" />
+          <div class="form-hint">不填则系统使用默认口令并展示，请提醒用户尽快修改</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveUser">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 新建成功：展示初始口令（仅此一次） -->
+    <el-dialog v-model="pwdDialogVisible" title="用户已创建" width="420px" :close-on-click-modal="false">
+      <p class="pwd-tip">请复制初始口令并安全转交给该用户，关闭后不再展示：</p>
+      <div class="pwd-box">{{ createdPassword }}</div>
+      <template #footer>
+        <el-button type="primary" @click="pwdDialogVisible = false">我已记录</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -115,16 +171,26 @@ const form = reactive({
   email: '',
   dept_id: '',
   role_codes: [] as string[],
+  init_password: '',
 })
 
 // 表格数据
 const tableData = ref<UserItem[]>([])
 const total = ref(0)
 const loading = ref(false)
+const saving = ref(false)
 
 // 编辑/创建对话框
 const dialogVisible = ref(false)
 const dialogMode = ref<'create' | 'edit'>('create')
+const editingId = ref<string | null>(null)
+const pwdDialogVisible = ref(false)
+const createdPassword = ref('')
+
+function resetForm() {
+  editingId.value = null
+  form.init_password = ''
+}
 
 const roles = [
   { code: 'sys_admin', name: '系统管理员' },
@@ -180,39 +246,83 @@ onMounted(() => {
 // 操作
 function openCreateDialog() {
   dialogMode.value = 'create'
+  editingId.value = null
   form.username = ''
   form.real_name = ''
   form.phone = ''
   form.email = ''
   form.dept_id = ''
   form.role_codes = []
+  form.init_password = ''
   dialogVisible.value = true
 }
 
 function editUser(row: any) {
   dialogMode.value = 'edit'
+  editingId.value = String(row.id)
   form.username = row.username
   form.real_name = row.real_name
   form.phone = row.phone || ''
   form.email = row.email || ''
   form.dept_id = row.dept_id || ''
   form.role_codes = row.roles.map((r: any) => r.code)
+  form.init_password = ''
   dialogVisible.value = true
 }
 
 async function saveUser() {
+  if (!form.real_name?.trim()) {
+    ElMessage.warning('请填写姓名')
+    return
+  }
+  if (!form.role_codes.length) {
+    ElMessage.warning('请至少选择一个角色')
+    return
+  }
   if (dialogMode.value === 'create') {
+    if (form.username.trim().length < 4) {
+      ElMessage.warning('账号至少 4 位')
+      return
+    }
+    saving.value = true
     try {
-      await createUser(form)
-      ElMessage.success('新建成功')
+      const res = await createUser({
+        username: form.username.trim(),
+        real_name: form.real_name.trim(),
+        phone: form.phone || undefined,
+        email: form.email || undefined,
+        dept_id: form.dept_id || '',
+        role_codes: form.role_codes,
+        init_password: form.init_password || undefined,
+      })
       dialogVisible.value = false
+      createdPassword.value = res.data?.init_password || '（系统生成）'
+      pwdDialogVisible.value = true
       search()
     } catch (e: any) {
       ElMessage.error(e.message || '新建失败')
+    } finally {
+      saving.value = false
     }
   } else {
-    // 编辑逻辑
-    ElMessage.warning('编辑功能开发中')
+    if (!editingId.value) return
+    saving.value = true
+    try {
+      await updateUser(editingId.value, {
+        real_name: form.real_name.trim(),
+        phone: form.phone || undefined,
+        email: form.email || undefined,
+        dept_id: form.dept_id || undefined,
+        role_codes: form.role_codes,
+      })
+      ElMessage.success('保存成功')
+      dialogVisible.value = false
+      search()
+    } catch (e: any) {
+      ElMessage.error(e.message || '保存失败')
+    } finally {
+      saving.value = false
+    }
   }
 }
 
@@ -270,6 +380,28 @@ async function deleteUser(row: any) {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+}
+.form-hint {
+  margin-top: 4px;
+  color: var(--text-tertiary, #909399);
+  font-size: var(--font-xs, 12px);
+  line-height: 1.4;
+}
+.pwd-tip {
+  margin: 0 0 12px;
+  color: var(--text-secondary, #606266);
+  font-size: var(--font-sm, 13px);
+}
+.pwd-box {
+  padding: 12px 16px;
+  border: 1px dashed var(--border-base, #dcdfe6);
+  border-radius: 6px;
+  background: var(--bg-soft, #f5f7fa);
+  font-family: monospace;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  user-select: all;
 }
 
 @media (max-width: 768px) {
