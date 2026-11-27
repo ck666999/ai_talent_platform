@@ -116,7 +116,8 @@
       <div v-if="!loading && !rows.length" class="empty-block">
         <el-icon :size="26"><User /></el-icon>
         <div>没有符合条件的档案</div>
-        <div class="t-xs">换个关键词，或先导入一批简历</div>
+        <div v-if="userStore.hasPerm('talent:import')" class="t-xs">换个关键词，或先导入一批简历</div>
+        <div v-else class="t-xs">当前账号仅可查看授权范围内的档案，如需查看请联系 HR</div>
       </div>
 
       <div v-if="total > pageSize" class="pager">

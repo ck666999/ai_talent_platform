@@ -50,7 +50,7 @@
           <span class="card-title">
             {{ current ? current.name + ' · 匹配结果' : '匹配结果' }}
           </span>
-          <div class="row gap-8">
+          <div v-if="canCompute" class="row gap-8">
             <el-select v-model="gradeBand" size="small" placeholder="全部档位" clearable style="width: 120px" @change="loadMatches">
               <el-option label="高度匹配" value="high" />
               <el-option label="较匹配" value="medium" />
@@ -66,6 +66,13 @@
         <div v-if="!current" class="empty-block">
           <el-icon :size="26"><Aim /></el-icon>
           <div>从左侧选一个岗位查看匹配结果</div>
+        </div>
+
+        <!-- 按已有权限展示：无 match:compute 不发匹配请求、不渲染结果区，给出只读说明 -->
+        <div v-else-if="!canCompute" class="empty-block">
+          <el-icon :size="26"><Aim /></el-icon>
+          <div>当前账号可查看岗位列表</div>
+          <div class="t-xs">匹配结果与重新计算需「执行匹配」权限，如需查看请联系管理员</div>
         </div>
 
         <template v-else>
@@ -214,6 +221,9 @@ const router = useRouter()
 const userStore = useUserStore()
 // 新建岗位为契约 3.2 的 position:write（业务负责人/管理员）
 const canCreatePosition = computed(() => userStore.hasPerm('position:write'))
+// 匹配列表/详情/计算接口统一要求 match:compute（match.py:27/47/61）
+// 无此权限时只展示岗位列表，不发起受限请求，避免 403 弹窗
+const canCompute = computed(() => userStore.hasPerm('match:compute'))
 
 const BAND: Record<string, string> = {
   high: '高度匹配',
@@ -254,7 +264,7 @@ function selectPosition(p: Position) {
 }
 
 async function loadMatches() {
-  if (!current.value) return
+  if (!current.value || !canCompute.value) return
   matchLoading.value = true
   try {
     const res = await listMatches(current.value.id, {
@@ -271,7 +281,7 @@ async function loadMatches() {
 }
 
 async function recompute() {
-  if (!current.value) return
+  if (!current.value || !canCompute.value) return
   computing.value = true
   try {
     await computeMatch(current.value.id)

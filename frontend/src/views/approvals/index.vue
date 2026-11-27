@@ -2,7 +2,7 @@
   <div class="page">
     <div class="page-head">
       <h2 class="page-title">权限审批</h2>
-      <el-button v-if="canApprove" type="primary" plain @click="openApply">提交权限申请</el-button>
+      <el-button v-if="canApply" type="primary" plain @click="openApply">提交权限申请</el-button>
     </div>
 
     <el-card shadow="never" class="block">
@@ -109,7 +109,9 @@ import type { AuthApplicationItem, ApplicationStatus, RoleOption } from '@/api/a
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
+// 提交申请=auth:apply（全员）；审批=auth:approve（审批人）。两者权限不同，不可混用。
 const canApprove = computed(() => userStore.hasPerm('auth:approve'))
+const canApply = computed(() => userStore.hasPerm('auth:apply'))
 const myUserId = computed(() => userStore.userInfo?.id ?? '')
 
 const STATUS_NAMES: Record<ApplicationStatus, string> = {
