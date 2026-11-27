@@ -50,6 +50,48 @@ export function confirmFields(id: string, payload: { fields?: any[]; acceptAllAb
 }
 
 // ============================================================
+// 2.6 编辑档案（乐观锁：version 不匹配返回 40904）
+// 入参分组与后端 TalentUpdateRequest 一致，字段用 camelCase
+// expectation.city 由后端映射到 expect_city，不会覆盖 basic.city
+// ============================================================
+export interface TalentUpdatePayload {
+  version: number
+  basic?: {
+    phone?: string
+    email?: string
+    city?: string
+    gender?: string
+    birthMonth?: string
+    highestEdu?: string
+    major?: string
+    gradMonth?: string
+    addressCity?: string
+    addressDistrict?: string
+  }
+  expectation?: {
+    position?: string
+    city?: string
+    salaryMin?: string
+    salaryMax?: string
+    availableDate?: string
+  }
+  work?: {
+    latestCompany?: string
+    latestPosition?: string
+    workYears?: string
+    industry?: string
+  }
+  remark?: string
+}
+
+export function updateProfile(id: string, payload: TalentUpdatePayload) {
+  return request.put<never, { code: number; message: string; data: { version: number } }>(
+    `/talent/${id}`,
+    payload
+  )
+}
+
+// ============================================================
 // M2 批量导入（接口契约 2.1 / 2.2 / 2.3）
 // ============================================================
 export interface ImportCreateData {

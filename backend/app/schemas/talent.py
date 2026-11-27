@@ -33,6 +33,13 @@ class BasicPatch(BaseModel):
     city: Optional[str] = None
     gender: Optional[str] = None
     birthMonth: Optional[str] = None
+    # L2 完整度字段：学历/毕业时间/专业，可编辑后由 compute_completeness 重算状态
+    highestEdu: Optional[str] = None
+    major: Optional[str] = None
+    gradMonth: Optional[str] = None
+    # 地址拆分字段（WRITABLE_FIELDS 已有，补齐入参映射）
+    addressCity: Optional[str] = None
+    addressDistrict: Optional[str] = None
 
 
 class ExpectationPatch(BaseModel):

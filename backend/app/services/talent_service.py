@@ -43,10 +43,18 @@ WRITABLE_FIELDS = {
 CAMEL_MAP = {
     "phone": "phone", "email": "email", "city": "city", "gender": "gender",
     "birthMonth": "birth_month",
+    # 教育：L2 判定字段，补齐后可让 incomplete 自动转 active
+    "highestEdu": "highest_edu", "major": "major", "gradMonth": "grad_month",
+    "addressCity": "address_city", "addressDistrict": "address_district",
     "position": "expect_position", "salaryMin": "expect_salary_min",
     "salaryMax": "expect_salary_max", "availableDate": "available_date",
     "latestCompany": "latest_company", "latestPosition": "latest_position",
     "workYears": "work_years", "industry": "industry",
+}
+
+# 分组专属映射：同名 key 在不同分组落到不同列（如 expectation.city -> expect_city，而非 basic.city）
+GROUP_FIELD_MAP = {
+    "expectation": {"city": "expect_city"},
 }
 
 NUMERIC_FIELDS = {"work_years", "expect_salary_min", "expect_salary_max", "current_salary"}
@@ -210,11 +218,16 @@ class TalentService:
             )
 
         patches: dict = {}
-        for group in (payload.basic, payload.expectation, payload.work):
+        # 按分组遍历：expectation.city 需落到 expect_city，不能落到 basic.city
+        for group_name, group in (
+            ("basic", payload.basic),
+            ("expectation", payload.expectation),
+            ("work", payload.work),
+        ):
             if group is None:
                 continue
             for k, v in group.model_dump(exclude_unset=True).items():
-                attr = CAMEL_MAP.get(k)
+                attr = GROUP_FIELD_MAP.get(group_name, {}).get(k) or CAMEL_MAP.get(k)
                 if attr and attr in WRITABLE_FIELDS:
                     patches[attr] = v
 

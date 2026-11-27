@@ -34,6 +34,14 @@
                 {{ p.subjectType === 'employee' ? '员工' : '候选人' }}
               </el-tag>
               <el-button
+                v-if="canWrite"
+                size="small"
+                plain
+                @click="openEditDialog"
+              >
+                编辑档案
+              </el-button>
+              <el-button
                 v-if="canInvite"
                 size="small"
                 type="primary"
@@ -310,6 +318,121 @@
       </div>
     </template>
 
+    <!-- 编辑档案弹窗（契约 2.6，乐观锁） -->
+    <el-dialog v-model="editVisible" title="编辑档案" width="760px" :close-on-click-modal="false">
+      <div class="edit-tip t-sm t-secondary">
+        仅修改有变化的字段；带 <span class="req-star">*</span> 的为完整度 L2 关键字段，补齐后「待补全」会自动转为「正常」。
+        手机号 / 邮箱 / 薪资若无权限查看明文，请保持留空（留空不修改原值）。
+      </div>
+      <el-form label-width="96px" size="small">
+        <el-divider content-position="left">基本信息</el-divider>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="学历" :class="{ 'l2-missing': !editForm.highestEdu }">
+              <el-select v-model="editForm.highestEdu" placeholder="请选择" clearable filterable allow-create>
+                <el-option v-for="e in EDU_OPTIONS" :key="e" :label="e" :value="e" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="专业">
+              <el-input v-model="editForm.major" placeholder="如：计算机科学与技术" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="毕业月份">
+              <el-input v-model="editForm.gradMonth" placeholder="YYYY-MM" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="城市">
+              <el-input v-model="editForm.city" placeholder="现居城市" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="手机号">
+              <el-input v-model="editForm.phone" placeholder="留空不修改" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="邮箱">
+              <el-input v-model="editForm.email" placeholder="留空不修改" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="性别">
+              <el-select v-model="editForm.gender" placeholder="请选择" clearable>
+                <el-option label="男" value="男" />
+                <el-option label="女" value="女" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="出生年月">
+              <el-input v-model="editForm.birthMonth" placeholder="YYYY-MM" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-divider content-position="left">工作背景</el-divider>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="最近公司" :class="{ 'l2-missing': !editForm.latestCompany }">
+              <el-input v-model="editForm.latestCompany" placeholder="L2 关键字段" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="最近岗位" :class="{ 'l2-missing': !editForm.latestPosition }">
+              <el-input v-model="editForm.latestPosition" placeholder="L2 关键字段" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="工作年限" :class="{ 'l2-missing': editForm.workYears === '' }">
+              <el-input v-model="editForm.workYears" placeholder="如：5" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="行业">
+              <el-input v-model="editForm.industry" placeholder="如：互联网" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-divider content-position="left">求职期望</el-divider>
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="期望岗位">
+              <el-input v-model="editForm.position" placeholder="期望岗位" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="期望城市">
+              <el-input v-model="editForm.expectCity" placeholder="期望城市" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="期望薪资">
+              <el-input v-model="editForm.salaryMin" placeholder="最低（留空不修改）" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="最高薪资">
+              <el-input v-model="editForm.salaryMax" placeholder="最高（留空不修改）" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="到岗时间">
+              <el-input v-model="editForm.availableDate" placeholder="YYYY-MM-DD" />
+            </el-form-item>
+          </el-col>
+        </el-row>
+      </el-form>
+      <template #footer>
+        <el-button @click="editVisible = false">取消</el-button>
+        <el-button type="primary" :loading="editSaving" @click="saveEdit">保存</el-button>
+      </template>
+    </el-dialog>
+
     <!-- H5 邀请弹窗（契约 2.15） -->
     <el-dialog v-model="inviteVisible" title="发送 H5 邀请链接" width="520px" :close-on-click-modal="false">
       <!-- 第一步：选择用途并确认 -->
@@ -378,8 +501,8 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
-import { askTalentQa, confirmFields, createInvite, getTalent, getTalentHistory } from '@/api/talent'
-import type { InviteCreateData } from '@/api/talent'
+import { askTalentQa, confirmFields, createInvite, getTalent, getTalentHistory, updateProfile } from '@/api/talent'
+import type { InviteCreateData, TalentUpdatePayload } from '@/api/talent'
 import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
@@ -402,6 +525,91 @@ const loading = ref(true)
 const confirming = ref(false)
 
 const canWrite = computed(() => userStore.hasPerm('talent:write'))
+
+// ============================================================
+// 编辑档案（契约 2.6）
+// diff 策略：只提交发生变化的字段，避免脱敏占位值覆盖真实值
+// ============================================================
+const EDU_OPTIONS = ['博士', '硕士', '本科', '大专', '高中', '中专', '初中']
+
+// 表单字段 -> { 分组, 后端字段名, 详情取值路径 }
+type EditGroup = 'basic' | 'expectation' | 'work'
+const EDIT_FIELDS: Record<string, { group: EditGroup; key: string; path: string[] }> = {
+  highestEdu: { group: 'basic', key: 'highestEdu', path: ['education', 'highestEdu'] },
+  major: { group: 'basic', key: 'major', path: ['education', 'major'] },
+  gradMonth: { group: 'basic', key: 'gradMonth', path: ['education', 'gradMonth'] },
+  city: { group: 'basic', key: 'city', path: ['basic', 'city'] },
+  phone: { group: 'basic', key: 'phone', path: ['basic', 'phone'] },
+  email: { group: 'basic', key: 'email', path: ['basic', 'email'] },
+  gender: { group: 'basic', key: 'gender', path: ['basic', 'gender'] },
+  birthMonth: { group: 'basic', key: 'birthMonth', path: ['basic', 'birthMonth'] },
+  latestCompany: { group: 'work', key: 'latestCompany', path: ['work', 'latestCompany'] },
+  latestPosition: { group: 'work', key: 'latestPosition', path: ['work', 'latestPosition'] },
+  workYears: { group: 'work', key: 'workYears', path: ['work', 'workYears'] },
+  industry: { group: 'work', key: 'industry', path: ['work', 'industry'] },
+  position: { group: 'expectation', key: 'position', path: ['expectation', 'position'] },
+  expectCity: { group: 'expectation', key: 'city', path: ['expectation', 'city'] },
+  salaryMin: { group: 'expectation', key: 'salaryMin', path: ['expectation', 'salaryMin'] },
+  salaryMax: { group: 'expectation', key: 'salaryMax', path: ['expectation', 'salaryMax'] },
+  availableDate: { group: 'expectation', key: 'availableDate', path: ['expectation', 'availableDate'] },
+}
+
+const editVisible = ref(false)
+const editSaving = ref(false)
+const editForm = ref<Record<string, string>>({})
+const editInitial = ref<Record<string, string>>({})
+
+function formValue(obj: any, path: string[]): string {
+  let cur = obj
+  for (const k of path) cur = cur?.[k]
+  return cur === null || cur === undefined ? '' : String(cur)
+}
+
+function openEditDialog() {
+  if (!p.value) return
+  const form: Record<string, string> = {}
+  for (const name of Object.keys(EDIT_FIELDS)) {
+    form[name] = formValue(p.value, EDIT_FIELDS[name].path)
+  }
+  editForm.value = { ...form }
+  editInitial.value = { ...form }
+  editVisible.value = true
+}
+
+async function saveEdit() {
+  if (!p.value || editSaving.value) return
+  // 只收集变化字段；脱敏占位（phoneMasked/emailMasked）未回填明文，不会被提交
+  const payload: TalentUpdatePayload = { version: Number(p.value.version) || 0 }
+  let changed = 0
+  for (const [name, meta] of Object.entries(EDIT_FIELDS)) {
+    const now = (editForm.value[name] ?? '').trim()
+    const before = editInitial.value[name] ?? ''
+    if (now === before) continue
+    const group = payload[meta.group] || (payload[meta.group] = {} as any)
+    ;(group as Record<string, string>)[meta.key] = now === '' ? ('' as string) : now
+    changed += 1
+  }
+  if (!changed) {
+    ElMessage.info('没有需要保存的变更')
+    return
+  }
+  editSaving.value = true
+  try {
+    await updateProfile(route.params.id as string, payload)
+    ElMessage.success('档案已更新')
+    editVisible.value = false
+    await load()
+    await loadHistory()
+  } catch (e: any) {
+    const code = e?.response?.data?.code ?? e?.code
+    if (code === 40904) {
+      ElMessage.warning('数据已被他人修改，请关闭弹窗刷新后重试')
+    }
+    /* 其余错误由拦截器提示 */
+  } finally {
+    editSaving.value = false
+  }
+}
 
 const lowFields = computed(() => {
   const fc = p.value?.fieldConfidence || {}
@@ -957,6 +1165,25 @@ onMounted(() => {
 .invite-meta dd {
   margin: 0;
   color: var(--text-primary);
+}
+
+/* 编辑弹窗：L2 关键字段缺失时高亮提示 */
+.edit-tip {
+  line-height: 1.7;
+  margin-bottom: 4px;
+}
+.req-star {
+  color: var(--danger, #f56c6c);
+  font-weight: 700;
+}
+:deep(.l2-missing .el-form-item__label)::after {
+  content: ' 待补全';
+  color: var(--warning, #e6a23c);
+  font-size: var(--font-xs);
+}
+:deep(.l2-missing .el-input__wrapper),
+:deep(.l2-missing .el-select__wrapper) {
+  box-shadow: 0 0 0 1px var(--warning, #e6a23c) inset;
 }
 
 @media (max-width: 768px) {
