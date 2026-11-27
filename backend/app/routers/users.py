@@ -62,7 +62,8 @@ def create_user(
     try:
         user = service.create_user(user_in)
     except Exception as e:
-        if hasattr(e, "status_code") and e.status_code == 409:
+        # 409=账号已存在/档案已被占用，400=档案ID非法，均属业务错误需透传
+        if hasattr(e, "status_code") and e.status_code in (400, 404, 409):
             raise e
         raise HTTPException(status_code=500, detail="创建用户失败")
 
@@ -89,11 +90,26 @@ def update_user(
     try:
         user = service.update_user(user_id, user_in)
     except Exception as e:
-        if hasattr(e, "status_code") and e.status_code == 404:
+        # 404=用户/档案不存在，400=档案ID非法，409=档案已被占用，业务错误透传
+        if hasattr(e, "status_code") and e.status_code in (400, 404, 409):
             raise e
         raise HTTPException(status_code=500, detail="更新用户失败")
 
     return UserUpdateResponse(code=0, message="success", data=None, trace_id=None)
+
+
+@router.get("/bindable-profiles", summary="列出可绑定的档案（仅管理员）")
+def list_bindable_profiles(
+    db: Session = Depends(get_db),
+    current_user=Depends(require_perm("user:write")),
+):
+    """返回可供绑定的档案列表：未被占用的 + 当前账号已绑定的（编辑回显）。
+
+    user:write 当前仅 sys_admin 持有，故仅管理员可调用。
+    """
+    service = UserService(db)
+    items = service.list_bindable_profiles(current_user_id=int(current_user.id))
+    return {"code": 0, "message": "success", "data": {"list": items}, "trace_id": None}
 
 
 @router.delete("/{user_id}", response_model=UserDeleteResponse, summary="删除用户")

@@ -22,6 +22,8 @@ class UserItem(BaseModel):
     email: Optional[str] = None
     dept_id: Optional[str] = None
     dept_name: Optional[str] = None
+    profile_id: Optional[str] = None        # 绑定的档案 id（用户-档案单向关联）
+    profile_name: Optional[str] = None      # 绑定的档案姓名，便于列表展示
     roles: List[RoleItem] = []
     status: str
     last_login_at: Optional[datetime] = None
@@ -51,6 +53,9 @@ class UserCreateRequest(BaseModel):
     phone: Optional[str] = None
     email: Optional[str] = None
     dept_id: str
+    profile_id: Optional[str] = Field(
+        None, description="要绑定的档案 id；一个档案只能被一个账号绑定"
+    )
     role_codes: List[str] = Field(..., min_length=1, description="至少 1 个")
     init_password: Optional[str] = Field(
         None, description="初始口令：≥8 位且同时包含字母和数字；不传则系统生成"
@@ -84,6 +89,9 @@ class UserUpdateRequest(BaseModel):
     phone: Optional[str] = None
     email: Optional[str] = None
     dept_id: Optional[str] = None
+    profile_id: Optional[str] = Field(
+        None, description="要绑定的档案 id；传 null 表示解绑。一个档案只能被一个账号绑定"
+    )
     role_codes: Optional[List[str]] = None
     status: Optional[str] = Field(None, description="active / disabled / locked")
 

@@ -12,9 +12,23 @@ export interface UserItem {
   email: string | null
   dept_id: string | null
   dept_name: string | null
+  profile_id: string | null
+  profile_name: string | null
   roles: Array<{ code: string; name: string }>
   status: string
   last_login_at: string | null
+}
+
+/** 可绑定档案（下拉选项） */
+export interface BindableProfile {
+  id: string
+  name: string
+  subject_type: string
+  status: string
+  dept_id: string | null
+  company: string | null
+  position: string | null
+  bound: boolean
 }
 
 export interface UserListRequest {
@@ -39,6 +53,7 @@ export interface UserCreateRequest {
   phone?: string
   email?: string
   dept_id: string
+  profile_id?: string
   role_codes: string[]
   init_password?: string
   force_change_pwd?: boolean
@@ -54,8 +69,16 @@ export interface UserUpdateRequest {
   phone?: string
   email?: string
   dept_id?: string
+  profile_id?: string | null
   role_codes?: string[]
   status?: string
+}
+
+/**
+ * 列出可绑定的档案（仅管理员 user:write；未占用 + 当前账号已绑定的）
+ */
+export function listBindableProfiles() {
+  return request.get<never, { code: number; message: string; data: { list: BindableProfile[] } }>('/users/bindable-profiles')
 }
 
 /**

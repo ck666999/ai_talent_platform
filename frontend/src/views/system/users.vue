@@ -40,6 +40,12 @@
           <el-table-column prop="phone" label="手机号" width="160" />
           <el-table-column prop="email" label="邮箱" width="180" />
           <el-table-column prop="dept_name" label="部门" width="140" />
+          <el-table-column prop="profile_name" label="关联档案" width="140">
+            <template #default="scope">
+              <span v-if="scope.row.profile_id">{{ scope.row.profile_name || `#${scope.row.profile_id}` }}</span>
+              <span v-else class="t-tertiary">未绑定</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="roles" label="角色" width="160">
             <template #default="scope">
               <el-tag
@@ -117,6 +123,30 @@
         <el-form-item label="部门ID">
           <el-input v-model="form.dept_id" placeholder="选填" />
         </el-form-item>
+        <el-form-item label="关联档案">
+          <el-select
+            v-model="form.profile_id"
+            clearable
+            filterable
+            placeholder="选填，一个档案只能绑一个账号"
+            style="width: 100%"
+            :loading="bindableLoading"
+          >
+            <el-option
+              v-for="p in bindableProfiles"
+              :key="p.id"
+              :label="`${p.name}（#${p.id}${p.company ? ' · ' + p.company : ''}）`"
+              :value="p.id"
+              :disabled="p.bound"
+            >
+              <span>{{ p.name }} <span class="t-tertiary">#{{ p.id }}</span></span>
+              <span class="t-tertiary" style="float:right">
+                {{ p.bound ? '已绑定' : (p.subject_type === 'employee' ? '员工' : '候选人') }}
+              </span>
+            </el-option>
+          </el-select>
+          <div class="form-hint">仅管理员可绑定；已被其他账号占用的档案不可选</div>
+        </el-form-item>
         <el-form-item label="角色" required>
           <el-checkbox-group v-model="form.role_codes">
             <el-checkbox v-for="r in roles" :key="r.code" :value="r.code" :label="r.code">
@@ -149,7 +179,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { listUsers, createUser, updateUser, deleteUser as deleteUserApi, type UserItem } from '@/api/user'
+import { listUsers, createUser, updateUser, deleteUser as deleteUserApi, listBindableProfiles, type UserItem, type BindableProfile } from '@/api/user'
 import { useUserStore } from '@/stores/user'
 
 const userStore = useUserStore()
@@ -170,6 +200,7 @@ const form = reactive({
   phone: '',
   email: '',
   dept_id: '',
+  profile_id: '' as string,
   role_codes: [] as string[],
   init_password: '',
 })
@@ -186,6 +217,22 @@ const dialogMode = ref<'create' | 'edit'>('create')
 const editingId = ref<string | null>(null)
 const pwdDialogVisible = ref(false)
 const createdPassword = ref('')
+
+// 档案绑定：可绑定档案下拉（仅管理员接口）
+const bindableProfiles = ref<BindableProfile[]>([])
+const bindableLoading = ref(false)
+async function loadBindableProfiles() {
+  bindableLoading.value = true
+  try {
+    const res = await listBindableProfiles()
+    if (res.code === 0) bindableProfiles.value = res.data.list || []
+  } catch (e: any) {
+    // 非管理员无 user:write 时会 403，静默处理：下拉为空，不影响其他字段编辑
+    bindableProfiles.value = []
+  } finally {
+    bindableLoading.value = false
+  }
+}
 
 function resetForm() {
   editingId.value = null
@@ -252,9 +299,11 @@ function openCreateDialog() {
   form.phone = ''
   form.email = ''
   form.dept_id = ''
+  form.profile_id = ''
   form.role_codes = []
   form.init_password = ''
   dialogVisible.value = true
+  loadBindableProfiles()
 }
 
 function editUser(row: any) {
@@ -265,9 +314,11 @@ function editUser(row: any) {
   form.phone = row.phone || ''
   form.email = row.email || ''
   form.dept_id = row.dept_id || ''
+  form.profile_id = row.profile_id || ''
   form.role_codes = row.roles.map((r: any) => r.code)
   form.init_password = ''
   dialogVisible.value = true
+  loadBindableProfiles()
 }
 
 async function saveUser() {
@@ -292,6 +343,7 @@ async function saveUser() {
         phone: form.phone || undefined,
         email: form.email || undefined,
         dept_id: form.dept_id || '',
+        profile_id: form.profile_id || undefined,
         role_codes: form.role_codes,
         init_password: form.init_password || undefined,
       })
@@ -313,6 +365,7 @@ async function saveUser() {
         phone: form.phone || undefined,
         email: form.email || undefined,
         dept_id: form.dept_id || undefined,
+        profile_id: form.profile_id || null,
         role_codes: form.role_codes,
       })
       ElMessage.success('保存成功')
