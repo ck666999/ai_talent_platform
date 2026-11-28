@@ -36,6 +36,15 @@ check('导入按钮仍按 talent:import 显示', has(talent, "v-if=\"userStore.h
 check('空态导入提示按权限显示', has(talent, 'v-if="userStore.hasPerm(\'talent:import\')" class="t-xs"'))
 check('无导入权限给出授权范围说明', has(talent, '当前账号仅可查看授权范围内的档案'))
 
+// ---------- 4. 岗位匹配页：方案 B 排版（仅展示层） ----------
+check('岗位改为顶部横向 Chip 条', has(match, 'class="job-strip"') && has(match, 'class="job-chip"'))
+check('Chip 仍调用原有 selectPosition', has(match, '@click="selectPosition(p)"'))
+check('结果卡片全宽（移除左右双栏容器）', !has(match, 'class="cols"'))
+check('页头副标题改为上方选岗', has(match, '顶部选择岗位，下方查看候选人匹配结果'))
+check('空态文案改为上方选岗', has(match, '从上方选择岗位查看匹配结果'))
+check('匹配度列由档位映射，不造总分', has(match, 'label="匹配度"') && has(match, 'bandPercent(row.gradeBand)'))
+check('列表未新增 totalScore 字段引用', !has(match, 'row.totalScore'))
+
 console.log(PASS.join('\n'))
 if (FAIL.length) { console.log(FAIL.join('\n')); process.exit(1) }
 console.log(`\n${PASS.length}/${PASS.length + FAIL.length} PASS`)

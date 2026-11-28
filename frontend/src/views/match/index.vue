@@ -3,49 +3,46 @@
     <div class="page-head">
       <div>
         <h2 class="page-title">岗位匹配</h2>
-        <div class="t-xs t-tertiary">左侧选择岗位，右侧查看候选人匹配结果</div>
+        <div class="t-xs t-tertiary">顶部选择岗位，下方查看候选人匹配结果</div>
       </div>
       <el-button v-if="canCreatePosition" type="primary" @click="router.push('/positions/new')">
         <el-icon><Plus /></el-icon>新建岗位
       </el-button>
     </div>
 
-    <div class="cols">
-      <!-- 岗位列表 -->
-      <div class="card pos-card">
-        <div class="card-head"><span class="card-title">岗位</span></div>
-        <div v-if="posLoading" class="card-body">
-          <div v-for="i in 3" :key="i" class="skeleton" style="height: 40px; margin-bottom: 8px"></div>
+    <!-- 岗位切换：横向 Chip 条（方案 B） -->
+    <div class="job-strip">
+      <div class="job-strip-head">
+        <span class="job-strip-title">岗位</span>
+        <div v-if="posLoading" class="job-chips">
+          <div v-for="i in 3" :key="i" class="job-chip">
+            <div class="skeleton" style="height: 14px; width: 120px"></div>
+            <div class="skeleton" style="height: 10px; width: 88px; margin-top: 6px"></div>
+          </div>
         </div>
-        <ul v-else class="pos-list">
-          <li
+        <div v-else class="job-chips">
+          <div
             v-for="p in positions"
             :key="p.id"
-            class="pos-item"
+            class="job-chip"
             :class="{ active: current?.id === p.id }"
             @click="selectPosition(p)"
           >
-            <div class="pos-name">{{ p.name }}</div>
-            <div class="t-xs t-tertiary">
-              {{ p.deptName || '—' }} · {{ p.level || '—' }}
-            </div>
-            <div class="pos-meta">
-              <el-tag size="small" effect="plain">{{ p.category }}</el-tag>
-              <span class="t-xs t-tertiary">已匹配 {{ p.matchedCount }}</span>
-            </div>
-          </li>
-        </ul>
-        <div v-if="!posLoading && !positions.length" class="empty-block">
-          <div>还没有已发布的岗位</div>
-          <div class="t-xs">草稿需由 HR 发布后才会出现在这里</div>
-          <el-button v-if="canCreatePosition" size="small" type="primary" plain @click="router.push('/positions/new')">
-            新建岗位
-          </el-button>
+            <div class="chip-name">{{ p.name }}</div>
+            <div class="chip-meta">{{ p.deptName || '—' }} · 已匹配 {{ p.matchedCount }}</div>
+          </div>
         </div>
       </div>
+      <div v-if="!posLoading && !positions.length" class="job-empty">
+        <span>还没有已发布的岗位，草稿需由 HR 发布后才会出现在这里。</span>
+        <el-button v-if="canCreatePosition" size="small" type="primary" plain @click="router.push('/positions/new')">
+          新建岗位
+        </el-button>
+      </div>
+    </div>
 
-      <!-- 匹配结果 -->
-      <div class="card result-card">
+    <!-- 匹配结果：全宽 -->
+    <div class="card result-card">
         <div class="card-head">
           <span class="card-title">
             {{ current ? current.name + ' · 匹配结果' : '匹配结果' }}
@@ -65,7 +62,7 @@
 
         <div v-if="!current" class="empty-block">
           <el-icon :size="26"><Aim /></el-icon>
-          <div>从左侧选一个岗位查看匹配结果</div>
+          <div>从上方选择岗位查看匹配结果</div>
         </div>
 
         <!-- 按已有权限展示：无 match:compute 不发匹配请求、不渲染结果区，给出只读说明 -->
@@ -92,9 +89,14 @@
                   <span class="t-bold">{{ row.name }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="档位" width="110">
+              <el-table-column label="匹配度" width="150">
                 <template #default="{ row }">
-                  <span class="band" :class="row.gradeBand">{{ BAND[row.gradeBand] || row.gradeBand }}</span>
+                  <div class="match-cell">
+                    <span class="band" :class="row.gradeBand">{{ BAND[row.gradeBand] || row.gradeBand }}</span>
+                    <div class="match-bar" :title="BAND[row.gradeBand] || row.gradeBand">
+                      <i :style="{ width: bandPercent(row.gradeBand) + '%' }"></i>
+                    </div>
+                  </div>
                 </template>
               </el-table-column>
               <el-table-column label="缺口项" width="90" align="center">
@@ -102,7 +104,7 @@
                   <span class="gap-chip" :class="row.shortfallCount > 0 ? 'warn' : 'ok'">{{ row.shortfallCount }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="当前公司" min-width="180">
+              <el-table-column label="当前公司" min-width="220">
                 <template #default="{ row }">
                   <div>{{ row.latestCompany || '—' }}</div>
                   <div class="t-xs t-tertiary">{{ row.highestEdu || '' }} {{ row.city || '' }}</div>
@@ -128,7 +130,6 @@
           </div>
         </template>
       </div>
-    </div>
 
     <!-- 可解释详情抽屉 -->
     <el-drawer v-model="drawer" size="560px" :title="detail ? '匹配详情 · ' + detail.positionName : '匹配详情'">
@@ -231,6 +232,15 @@ const BAND: Record<string, string> = {
   normal: '一般',
   low: '较低',
 }
+
+// 仅按档位映射展示宽度；列表接口不返回 totalScore，不造数字
+const BAND_PERCENT: Record<string, number> = {
+  high: 90,
+  medium: 75,
+  normal: 55,
+  low: 35,
+}
+const bandPercent = (band: string) => BAND_PERCENT[band] ?? 0
 
 const positions = ref<Position[]>([])
 const posLoading = ref(true)
@@ -365,36 +375,75 @@ onMounted(loadPositions)
   font-weight: 600;
 }
 
-.cols {
-  display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-@media (max-width: 1000px) {
-  .cols {
-    grid-template-columns: 1fr;
-  }
-}
-
-.pos-list {
-  list-style: none;
-  margin: 0;
-  padding: 6px;
-}
-.pos-item {
-  padding: 10px 12px;
+.job-strip {
+  background: #fff;
+  border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
-  cursor: pointer;
-  border: 1px solid transparent;
+  padding: 10px 14px 12px;
+  margin-bottom: 12px;
 }
-.pos-item:hover {
+.job-strip-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.job-strip-title {
+  flex: 0 0 auto;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.job-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 4px;
+  min-width: 0;
+}
+.job-chip {
+  flex: 0 0 auto;
+  min-width: 180px;
+  max-width: 230px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: #fff;
+  cursor: pointer;
+}
+.job-chip:hover {
   background: var(--bg-hover);
 }
-.pos-item.active {
+.job-chip.active {
   background: var(--color-primary-light);
   border-color: var(--color-primary-border);
-  border-left: 3px solid var(--color-primary);
+  box-shadow: inset 0 -2px 0 var(--color-primary);
+}
+.chip-name {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.job-chip.active .chip-name {
+  color: var(--color-primary);
+}
+.chip-meta {
+  margin-top: 2px;
+  font-size: var(--font-xs);
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.job-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+  font-size: var(--font-sm);
+  color: var(--text-tertiary);
 }
 
 /* 口径说明行：表格上方辅助信息 */
@@ -431,16 +480,24 @@ onMounted(loadPositions)
   color: #d97706;
   cursor: help;
 }
-.pos-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.pos-meta {
+.match-cell {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 6px;
+}
+.match-bar {
+  flex: 1;
+  min-width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border-light);
+  overflow: hidden;
+}
+.match-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-primary);
 }
 
 .band {

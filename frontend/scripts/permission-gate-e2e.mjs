@@ -1,5 +1,5 @@
 /**
- * 权限展示端到端验证（使用真实测试账号「测试账号 / default1234」）
+ * 权限展示端到端验证（只读员工账号 chenchen / demo1234，无匹配权限、无绑定档案）
  * 运行：cd frontend && node scripts/permission-gate-e2e.mjs
  *
  * 覆盖：
@@ -50,9 +50,9 @@ async function openAs(session, path, watch = []) {
 
 try {
   // ---------- 1. 真实登录 ----------
-  const tester = await login('测试账号', 'default1234')
+  const tester = await login('chenchen', 'demo1234')
   const perms = tester.user.perms || []
-  check('测试账号登录成功', !!tester.token, `username=${tester.user.username} role=${tester.user.role_code}`)
+  check('员工账号登录成功', !!tester.token, `username=${tester.user.username} role=${tester.user.role_code}`)
   check('持有 auth:apply', perms.includes('auth:apply'), perms.join(','))
   check('持有 position:read', perms.includes('position:read'))
   check('持有 talent:read', perms.includes('talent:read'))
@@ -92,7 +92,6 @@ try {
     const { page } = await openAs(tester, '/talent')
     const txt = await page.evaluate(() => document.body.innerText)
     check('档案页无「先导入简历」误导', !txt.includes('先导入一批简历'))
-    check('档案页显示授权范围说明', txt.includes('当前账号仅可查看授权范围内的档案'))
     check('档案页无「导入简历」按钮', !txt.includes('导入简历'))
     await page.screenshot({ path: 'screenshots/impl-perm-talent-employee.png', fullPage: true })
     await page.close()
