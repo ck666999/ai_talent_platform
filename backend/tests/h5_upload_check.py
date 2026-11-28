@@ -16,8 +16,9 @@ import uuid
 
 os.environ["NO_PROXY"] = "*"
 import pymysql
+from sms_test_helper import issue_dev_code
 
-BASE = "http://127.0.0.1:8011/api/v1"
+BASE = "http://127.0.0.1:8013/api/v1"
 OK, FAIL = [], []
 
 
@@ -49,8 +50,8 @@ def login(u):
 
 
 def db_query(sql):
-    conn = pymysql.connect(host="127.0.0.1", port=3307, user="talent",
-                           password="talent_dev_pwd", database="talent_db", charset="utf8mb4")
+    conn = pymysql.connect(host="127.0.0.1", port=3306, user="root",
+                           password="123456", database="talent_db", charset="utf8mb4")
     with conn.cursor() as cur:
         cur.execute(sql)
         rows = cur.fetchall()
@@ -87,6 +88,7 @@ def multipart_upload(token, filename, content, extra_files=None):
 
 # ---- 前置：造邀请 → 换 candidate token ----
 staff = login("hrlead")
+admin = login("admin")
 st, d = api("POST", "/auth/login", body={"username": "chenchen", "password": "demo1234"})
 staff_emp = (d.get("data") or {}).get("access_token")
 
@@ -95,8 +97,10 @@ rows = db_query("SELECT id,name,phone FROM talent_profile WHERE subject_type='ca
 cid, cname, cphone = rows[0]
 st, d = api("POST", f"/talent/{cid}/invite", staff, {"purpose": "upload_resume"})
 raw_token = (d.get("data") or {}).get("inviteToken")
+dev_code, detail = issue_dev_code(api, raw_token, cphone, admin, (d.get("data") or {}).get("inviteId"))
+check("前置：动态验证码可见", bool(dev_code), detail)
 st, d = api("POST", "/h5/token", None,
-            {"inviteToken": raw_token, "phone": cphone, "smsCode": "123456"})
+            {"inviteToken": raw_token, "phone": cphone, "smsCode": dev_code})
 cand_tok = (d.get("data") or {}).get("access_token")
 check("前置：候选人 token 就绪", st == 200 and cand_tok, st)
 before = db_query(f"SELECT name,phone,email,city,data_completeness,status FROM talent_profile WHERE id={cid}")[0]

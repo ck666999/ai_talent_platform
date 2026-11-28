@@ -17,7 +17,7 @@ from app.exceptions import (
     validation_exception_handler,
     unhandled_exception_handler,
 )
-from app.routers import auth, users, role, dept, log, h5, export
+from app.routers import auth, users, role, dept, log, h5, sms, export
 from app.routers import talent, tags
 from app.routers import position, match
 from app.routers import exam
@@ -137,6 +137,7 @@ app.include_router(role.router, prefix="/api/v1")
 app.include_router(dept.router, prefix="/api/v1")
 app.include_router(log.router, prefix="/api/v1")
 app.include_router(h5.router, prefix="/api/v1")
+app.include_router(sms.router, prefix="/api/v1")
 app.include_router(export.router, prefix="/api/v1")
 # 导出产物下载
 from app.routers import files as files_router

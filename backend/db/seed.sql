@@ -116,6 +116,7 @@ INSERT IGNORE INTO sys_permission (code, name, module, type) VALUES
   ('dept:read','查看组织架构','m1','action'),
   ('dept:write','维护组织架构','m1','action'),
   ('log:read','查看操作日志','m1','action'),
+  ('sms:read','查看短信消息','m1','action'),
   -- M1 审批流（2026-11-24 补）：申请单是 m8 待办池 m1_perm 来源的数据源
   ('auth:apply','提交权限申请','m1','action'),
   ('auth:approve','审批权限申请','m1','action'),
@@ -188,7 +189,7 @@ WHERE r.code = 'hr_specialist'
   AND p.code IN ('talent:read','talent:write','talent:import','talent:export','talent:field_l2',
                  'exam:review','exam:task','position:read','match:compute','gap:read',
                  'training:read','training:confirm',
-                 'kb:read','kb:ask','bi:ask','todo:read','search:global','notice:config',
+                 'kb:read','kb:ask','bi:ask','todo:read','search:global','notice:config','sms:read',
                  -- v1.3 修正（M7 开发）：契约写「创建编排任务 HR 专员+」，
                  -- 但原权限集里没有 orch:run，导致 HR 专员连创建入口都打不开
                  'orch:run','orch:confirm',

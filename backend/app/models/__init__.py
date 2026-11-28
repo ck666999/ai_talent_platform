@@ -14,6 +14,7 @@ from app.models.sys_data_scope import SysDataScope
 from app.models.sys_file import SysFile
 from app.models.sys_operation_log import SysOperationLog
 from app.models.candidate_invite import CandidateInvite
+from app.models.sms_message import SmsMessage
 from app.models.sys_export_task import SysExportTask
 
 # ---- M2 人才档案与画像 ----
@@ -69,7 +70,7 @@ __all__ = [
     # M1
     "SysDept", "SysUser", "SysRole", "SysUserRole", "SysPermission",
     "SysRolePerm", "SysDataScope", "SysFile", "SysOperationLog",
-    "CandidateInvite", "SysExportTask",
+    "CandidateInvite", "SmsMessage", "SysExportTask",
     # M2
     "TalentProfile", "TalentWorkExp", "TalentEdu", "TalentSkill",
     "TalentTagCategory", "TalentTag", "TalentTagRel", "TalentFile",

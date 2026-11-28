@@ -14,8 +14,9 @@ import uuid
 
 os.environ["NO_PROXY"] = "*"
 import pymysql
+from sms_test_helper import issue_dev_code
 
-BASE = "http://127.0.0.1:8011/api/v1"
+BASE = "http://127.0.0.1:8013/api/v1"
 OK, FAIL = [], []
 
 
@@ -42,8 +43,8 @@ def api(method, path, token=None, body=None):
 
 
 def db_query(sql):
-    conn = pymysql.connect(host="127.0.0.1", port=3307, user="talent",
-                           password="talent_dev_pwd", database="talent_db", charset="utf8mb4")
+    conn = pymysql.connect(host="127.0.0.1", port=3306, user="root",
+                           password="123456", database="talent_db", charset="utf8mb4")
     with conn.cursor() as cur:
         cur.execute(sql)
         rows = cur.fetchall()
@@ -83,12 +84,16 @@ def counts(cid):
 # ---- 前置：邀请 → candidate token ----
 st, d = api("POST", "/auth/login", body={"username": "hrlead", "password": "demo1234"})
 staff = d["data"]["access_token"]
+st, d = api("POST", "/auth/login", body={"username": "admin", "password": "demo1234"})
+admin = d["data"]["access_token"]
 rows = db_query("SELECT id,name,phone FROM talent_profile WHERE subject_type='candidate' "
                 "AND deleted_at IS NULL AND phone<>'' ORDER BY id LIMIT 1")
 cid, cphone = rows[0][0], rows[0][2]
 st, d = api("POST", f"/talent/{cid}/invite", staff, {"purpose": "upload_resume"})
 raw_token = d["data"]["inviteToken"]
-st, d = api("POST", "/h5/token", None, {"inviteToken": raw_token, "phone": cphone, "smsCode": "123456"})
+dev_code, detail = issue_dev_code(api, raw_token, cphone, admin, d["data"].get("inviteId"))
+check("前置：动态验证码可见", bool(dev_code), detail)
+st, d = api("POST", "/h5/token", None, {"inviteToken": raw_token, "phone": cphone, "smsCode": dev_code})
 cand_tok = d["data"]["access_token"]
 check("前置：候选人 token 就绪", st == 200 and cand_tok, f"profile={cid}")
 

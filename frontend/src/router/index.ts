@@ -145,6 +145,12 @@ const routes: Array<RouteRecordRaw> = [
         meta: { requiresAuth: true, title: '操作日志', perm: 'log:read' },
       },
       {
+        path: 'system/sms',
+        name: 'SystemSms',
+        component: () => import('@/views/system/sms.vue'),
+        meta: { requiresAuth: true, title: '短信消息', perm: 'sms:read' },
+      },
+      {
         path: 'system/exports',
         name: 'SystemExports',
         component: () => import('@/views/system/exports.vue'),

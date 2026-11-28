@@ -9,8 +9,9 @@ import urllib.request
 import uuid
 
 import pymysql
+from sms_test_helper import issue_dev_code
 
-API = "http://127.0.0.1:8011/api/v1"
+API = "http://127.0.0.1:8013/api/v1"
 OK, FAIL = [], []
 
 
@@ -63,8 +64,8 @@ def upload(token, filename, content):
 
 
 def db():
-    return pymysql.connect(host="127.0.0.1", port=3307, user="talent",
-                           password="talent_dev_pwd", database="talent_db", charset="utf8mb4")
+    return pymysql.connect(host="127.0.0.1", port=3306, user="root",
+                           password="123456", database="talent_db", charset="utf8mb4")
 
 
 def rows(sql, args=None):
@@ -77,6 +78,7 @@ def rows(sql, args=None):
 
 
 hr = login("hrlead")
+admin = login("admin")
 check("前置：hrlead 登录", bool(hr))
 
 st, d = api("GET", "/talent?subjectType=candidate&page=1&pageSize=10", hr)
@@ -89,7 +91,9 @@ st, d = api("POST", f"/talent/{cid}/invite", hr, {"purpose": "upload_resume"})
 inv = d.get("data") or {}
 check("邀请创建成功", st == 200 and bool(inv.get("inviteToken")), f"st={st}")
 
-body = {"inviteToken": inv.get("inviteToken"), "phone": inv.get("phone"), "smsCode": "123456"}
+dev_code, detail = issue_dev_code(api, inv.get("inviteToken"), inv.get("phone"), admin, inv.get("inviteId"))
+check("邀请动态验证码可见", bool(dev_code), detail)
+body = {"inviteToken": inv.get("inviteToken"), "phone": inv.get("phone"), "smsCode": dev_code}
 st, d1 = api("POST", "/h5/token", body=body)
 cand_tok = (d1.get("data") or {}).get("access_token")
 check("首次兑换成功", st == 200 and bool(cand_tok), f"st={st}")

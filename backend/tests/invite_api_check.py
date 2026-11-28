@@ -15,8 +15,9 @@ from datetime import datetime
 
 os.environ["NO_PROXY"] = "*"
 import pymysql
+from sms_test_helper import issue_dev_code
 
-BASE = "http://127.0.0.1:8011/api/v1"
+BASE = "http://127.0.0.1:8013/api/v1"
 OK, FAIL = [], []
 
 
@@ -48,8 +49,8 @@ def login(u):
 
 
 def db_query(sql):
-    conn = pymysql.connect(host="127.0.0.1", port=3307, user="talent",
-                           password="talent_dev_pwd", database="talent_db", charset="utf8mb4")
+    conn = pymysql.connect(host="127.0.0.1", port=3306, user="root",
+                           password="123456", database="talent_db", charset="utf8mb4")
     with conn.cursor() as cur:
         cur.execute(sql)
         rows = cur.fetchall()
@@ -58,6 +59,7 @@ def db_query(sql):
 
 
 T = {u: login(u) for u in ("admin", "hrlead", "zhangsan", "chenchen")}
+ADMIN = T["admin"]
 check("四个账号登录成功", all(T.values()), [u for u, t in T.items() if not t])
 
 # ---- 1. HR 创建邀请（候选人档案，从库中取一个有手机号的候选人）----
@@ -86,7 +88,7 @@ check("② 重发成功", st == 200 and inv2.get("inviteToken") and inv2["invite
 rows = db_query("SELECT COUNT(*) FROM candidate_invite WHERE profile_id=%s AND used_at IS NULL AND revoked_at IS NULL" % cid)
 check("② 仅剩 1 条有效邀请", rows[0][0] == 1, f"active={rows[0][0]}")
 st, d = api("POST", "/h5/token", None,
-            {"inviteToken": inv["inviteToken"], "phone": cphone, "smsCode": "123456"})
+            {"inviteToken": inv["inviteToken"], "phone": cphone, "smsCode": "000000"})
 check("② 旧 token 换取被拒 401", st == 401, f"{st} {d.get('message')}")
 
 # ---- 3. 权限与边界 ----
@@ -113,15 +115,17 @@ if other_cid:
 else:
     check("③ 行级不可见 404", False, "无跨部门候选人样本")
 
-# ---- 4. /h5/token 换取链路照常 ----
+# ---- 4. /h5/token 换取链路照常（动态验证码）----
+dev_code, detail = issue_dev_code(api, inv2["inviteToken"], cphone, ADMIN, inv2["inviteId"])
+check("④ 发码成功且系统消息可见验证码", bool(dev_code), detail)
 st, d = api("POST", "/h5/token", None,
-            {"inviteToken": inv2["inviteToken"], "phone": cphone, "smsCode": "123456"})
+            {"inviteToken": inv2["inviteToken"], "phone": cphone, "smsCode": dev_code})
 acc = (d.get("data") or {}).get("access_token")
 check("④ 新 token 可换取 accessToken", st == 200 and acc, f"{st}")
 st, d = api("GET", "/h5/profile", acc)
 check("④ 候选人 token 可访问 /h5/profile", st == 200, f"{st}")
 st, d = api("POST", "/h5/token", None,
-            {"inviteToken": inv2["inviteToken"], "phone": cphone, "smsCode": "123456"})
+            {"inviteToken": inv2["inviteToken"], "phone": cphone, "smsCode": dev_code})
 check("④ 同一链接一次性（用后 40104）", st == 401, f"{st} {d}")
 
 # ---- 5. 审计留痕 ----

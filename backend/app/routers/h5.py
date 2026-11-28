@@ -1,5 +1,6 @@
 """
 候选人临时链接路由 - 对应接口契约 1.13 / RTM R-006 R-007
+POST /h5/sms/send       获取验证码（无需登录）
 POST /h5/token          链接换 token（无需登录）
 GET  /h5/profile        候选人查看本人档案摘要（token 需 scope=candidate）
 POST /h5/upload         候选人自助上传简历（同一解析管线，回填本人档案）
@@ -17,9 +18,16 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.core.deps import get_candidate_profile
 from app.services.h5_service import H5Service
-from app.schemas.h5 import H5TokenRequest, H5TokenResponse, ApiResponse
+from app.schemas.h5 import H5SmsSendRequest, H5TokenRequest, H5TokenResponse, ApiResponse
 
 router = APIRouter(prefix="/h5", tags=["候选人临时链接"])
+
+
+@router.post("/sms/send", summary="候选人获取验证码")
+def h5_sms_send(req: H5SmsSendRequest, db: Session = Depends(get_db)):
+    """候选人点「获取验证码」：校验邀请有效后下发动态码（mock 只落本地消息表）。"""
+    data = H5Service(db).send_sms_code(invite_token=req.invite_token, phone=req.phone)
+    return ApiResponse(code=0, data=data)
 
 
 @router.post("/token", response_model=H5TokenResponse, summary="候选人链接换 token")

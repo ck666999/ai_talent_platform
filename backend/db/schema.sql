@@ -174,6 +174,35 @@ CREATE TABLE candidate_invite (
   CONSTRAINT ck_ci_purpose CHECK (purpose IN ('fill_profile','upload_resume'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 短信验证码与发件记录（H5 候选人邀请验证）
+-- 库里只存加盐哈希；dev_code 仅非生产环境写入，供系统「短信消息」页联调查看。
+CREATE TABLE sms_message (
+  id              bigint       NOT NULL AUTO_INCREMENT,
+  tenant_id       bigint       NOT NULL DEFAULT 1,
+  scene           varchar(32)  NOT NULL DEFAULT 'h5_invite_verify',
+  phone           varchar(32)  NOT NULL,
+  phone_masked    varchar(32)  NOT NULL,
+  invite_id       bigint       NULL,
+  profile_id      bigint       NULL,
+  candidate_name  varchar(64)  NULL,
+  content         varchar(512) NOT NULL,          -- 对系统展示的正文（生产不含明文码）
+  code_salt       char(16)     NOT NULL,
+  code_hash       char(64)     NOT NULL,          -- sha256(salt + code)
+  dev_code        varchar(16)  NULL,              -- 仅 APP_ENV!=production 写入
+  status          varchar(16)  NOT NULL DEFAULT 'sent', -- sent|verified|expired|failed|revoked
+  attempts        int          NOT NULL DEFAULT 0,
+  expires_at      datetime     NOT NULL,
+  used_at         datetime     NULL,
+  provider        varchar(16)  NOT NULL DEFAULT 'mock',
+  provider_msg_id varchar(128) NULL,
+  fail_reason     varchar(256) NULL,
+  created_at      datetime     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_sms_phone_time (phone, created_at),
+  KEY idx_sms_invite (invite_id, status),
+  CONSTRAINT ck_sms_status CHECK (status IN ('sent','verified','expired','failed','revoked'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 导出任务（M1.4 五类出口之"导出"：二次确认 + 字段范围留痕 + 异步生成）
 CREATE TABLE sys_export_task (
   id            bigint       NOT NULL AUTO_INCREMENT,

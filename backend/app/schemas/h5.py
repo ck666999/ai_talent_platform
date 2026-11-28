@@ -16,6 +16,14 @@ class H5TokenRequest(BaseModel):
     sms_code: str = Field(..., alias="smsCode", description="验证码")
 
 
+class H5SmsSendRequest(BaseModel):
+    """候选人 H5 点「获取验证码」的请求体。"""
+    model_config = ConfigDict(populate_by_name=True)
+
+    invite_token: str = Field(..., alias="inviteToken", description="HR 发的链接凭证")
+    phone: str = Field(..., pattern=r"^1[3-9]\d{9}$", description="邀请绑定的手机号")
+
+
 class InviteCreateRequest(BaseModel):
     """HR 创建/重发候选人邀请链接。契约 1.13：链接 7 天有效、一次性使用。"""
     purpose: str = Field(

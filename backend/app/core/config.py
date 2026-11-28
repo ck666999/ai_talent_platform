@@ -75,13 +75,19 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
-    # 短信验证码 mock：外部短信网关未接，H5 候选人链接联调用固定码
-    MOCK_SMS_CODE: str = "123456"
+    # ===== 短信验证码 =====
+    # 动态 6 位码；库里只存加盐哈希，明文仅通过短信发送。
+    # 开发/测试环境把 dev_code 写进 sms_message，供系统「短信消息」页查看。
+    SMS_CODE_TTL: int = 300          # 5 分钟有效
+    SMS_RESEND_SECONDS: int = 60     # 同一邀请重发间隔
+    SMS_MAX_PER_HOUR: int = 5        # 同一手机号每小时上限
+    SMS_MAX_ATTEMPTS: int = 5        # 同一验证码最多尝试次数
+    SMS_DEV_SHOW_CODE: bool = True   # 仅非生产环境生效，生产强制脱敏
 
-    # ===== 短信网关（外部依赖，尚未接入）=====
-    # 接入步骤：1) 申请服务商账号/签名/模板 2) 填 .env 3) 在 h5_service 实现 send_code/verify_code
-    # 未配置时生产环境一律拒绝 mock 验证码（见 h5_service.exchange_token）
-    SMS_PROVIDER: str = ""  # 预留：aliyun / tencent，空表示未接
+    # ===== 短信网关 =====
+    # mock：只写 sms_message（系统消息页可见），不调用外部服务；
+    # aliyun/tencent：预留真实网关，配置齐备后由 SmsService 调用。
+    SMS_PROVIDER: str = "mock"
     SMS_ACCESS_KEY: str = ""
     SMS_SECRET_KEY: str = ""
     SMS_SIGN_NAME: str = ""
@@ -145,4 +151,10 @@ def assert_production_ready() -> None:
         raise RuntimeError(
             "生产环境 FRONTEND_BASE_URL 必须配置为对外可访问的域名"
             "（当前为本地地址，发出去的候选人链接将无法打开）"
+        )
+
+    # H5 验证码必须走真实短信网关；mock 只写本地消息表，候选人收不到短信
+    if (settings.SMS_PROVIDER or "").strip().lower() in ("", "mock"):
+        raise RuntimeError(
+            "生产环境 SMS_PROVIDER 必须配置为真实短信网关（aliyun/tencent），不能用 mock"
         )

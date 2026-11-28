@@ -206,6 +206,10 @@
               <el-icon><Document /></el-icon>
               <template #title>操作日志</template>
             </el-menu-item>
+            <el-menu-item v-if="userStore.hasPerm('sms:read')" index="/system/sms">
+              <el-icon><Message /></el-icon>
+              <template #title>短信消息</template>
+            </el-menu-item>
             <el-menu-item v-if="userStore.hasPerm('talent:read')" index="/system/exports">
               <el-icon><Download /></el-icon>
               <template #title>导出中心</template>
@@ -281,7 +285,7 @@ const avatarText = computed(() => (userStore.displayName || 'U').slice(0, 1))
 // 导致仅有 role:read 或 log:read 的角色看不到对应菜单，与路由 meta 权限不一致）
 const showSystem = computed(() =>
   userStore.hasAnyPerm([
-    'user:read', 'dept:read', 'role:read', 'log:read', 'talent:read',
+    'user:read', 'dept:read', 'role:read', 'log:read', 'talent:read', 'sms:read',
   ])
 )
 

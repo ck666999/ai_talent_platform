@@ -6,9 +6,10 @@
  *         ③ 上传进度与结果
  * 仅做轻操作（验证/上传/查看），解析配置等重操作只在 PC（PRD §8.2）。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
+  sendSmsCode,
   exchangeToken,
   getH5Profile,
   h5Upload,
@@ -32,6 +33,17 @@ const inviteToken = computed(() => String(route.query.inviteToken || ''))
 const phone = ref('')
 const smsCode = ref('')
 const candidateName = ref('')
+const sendingCode = ref(false)
+const countdown = ref(0)
+const codeSent = ref(false)
+const codeTimer = ref<ReturnType<typeof setInterval> | null>(null)
+const phoneValid = computed(() => /^1[3-9]\d{9}$/.test(phone.value))
+const canSendCode = computed(() => !!inviteToken.value && phoneValid.value && !sendingCode.value && countdown.value === 0)
+
+watch(phone, () => {
+  codeSent.value = false
+  smsCode.value = ''
+})
 
 // ② 档案 + 上传
 const profile = ref<H5Profile | null>(null)
@@ -48,6 +60,45 @@ onMounted(async () => {
     await tryLoadProfile()
   }
 })
+
+onUnmounted(() => {
+  if (codeTimer.value) clearInterval(codeTimer.value)
+})
+
+function startCountdown(seconds: number) {
+  countdown.value = seconds
+  if (codeTimer.value) clearInterval(codeTimer.value)
+  codeTimer.value = setInterval(() => {
+    countdown.value -= 1
+    if (countdown.value <= 0) {
+      countdown.value = 0
+      if (codeTimer.value) clearInterval(codeTimer.value)
+      codeTimer.value = null
+    }
+  }, 1000)
+}
+
+async function requestSmsCode() {
+  errMsg.value = ''
+  if (!inviteToken.value) {
+    errMsg.value = '链接缺少凭证参数（inviteToken），请使用 HR 发送的原始链接'
+    return
+  }
+  if (!phoneValid.value) {
+    errMsg.value = '请输入正确的手机号'
+    return
+  }
+  sendingCode.value = true
+  try {
+    const res = await sendSmsCode({ inviteToken: inviteToken.value, phone: phone.value })
+    codeSent.value = true
+    startCountdown(res.data.resendAfter || 60)
+  } catch (e: any) {
+    errMsg.value = e.message || '验证码发送失败'
+  } finally {
+    sendingCode.value = false
+  }
+}
 
 async function tryLoadProfile() {
   loading.value = true
@@ -197,8 +248,19 @@ function logout() {
         </label>
         <label class="field">
           <span>验证码</span>
-          <input v-model="smsCode" type="text" maxlength="6" placeholder="短信验证码" />
+          <div class="code-row">
+            <input v-model="smsCode" type="text" maxlength="6" placeholder="短信验证码" />
+            <button
+              type="button"
+              class="code-btn"
+              :disabled="!canSendCode"
+              @click="requestSmsCode"
+            >
+              {{ sendingCode ? '发送中…' : countdown > 0 ? `${countdown}s 后重发` : '获取验证码' }}
+            </button>
+          </div>
         </label>
+        <p v-if="codeSent" class="ok">验证码已发送，5 分钟内有效</p>
         <p v-if="errMsg" class="err">{{ errMsg }}</p>
         <button class="btn primary" :disabled="loading" @click="submitVerify">
           {{ loading ? '验证中…' : '验证并进入' }}
@@ -304,6 +366,21 @@ function logout() {
   font-size: 15px;
 }
 .field input:focus { outline: 2px solid #2563eb; outline-offset: 1px; border-color: #2563eb; }
+.code-row { display: flex; gap: 8px; }
+.code-row input { flex: 1; min-width: 0; }
+.code-btn {
+  flex: 0 0 108px;
+  height: 44px;
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.code-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ok { font-size: 12px; color: #15803d; margin: 6px 0 0; }
 
 .kv { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
 .kv dt { font-size: 11px; color: #9ca3af; }

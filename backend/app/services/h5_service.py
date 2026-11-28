@@ -6,15 +6,17 @@ POST /h5/token
 【安全要点】
 - 库里只存 token 的 SHA256 哈希，明文只在 HR 发出的链接里出现一次
 - used_at 非空 / revoked_at 非空 / 已过期 → 一律 401，不区分原因细节（防探测）
-- 手机号必须与邀请一致；验证码走 mock 通道（外部短信网关未接，联调用固定码）
+- 手机号必须与邀请一致；验证码为动态 6 位码，哈希落库，明文只走短信
 """
 import hashlib
 import secrets
 from datetime import datetime, timedelta
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app.models.candidate_invite import CandidateInvite
+from app.services.sms_service import SmsService
 from app.models.talent_profile import TalentProfile
 from app.core.security import create_access_token
 from app.core.config import settings
@@ -29,30 +31,8 @@ class H5Service:
     def __init__(self, db: Session):
         self.db = db
 
-    def exchange_token(
-        self,
-        invite_token: str,
-        phone: str,
-        sms_code: str,
-    ) -> dict:
-        """候选人链接换 token"""
-        # ---- 验证码 ----
-        # 生产环境必须接真实短信网关，mock 固定码不允许通过；
-        # 开发/测试环境用固定码联调。
-        if settings.APP_ENV == "production":
-            raise AppException(
-                status_code=401,
-                detail="验证码服务未接入（生产环境禁止 mock 验证码）",
-                code="40103",
-            )
-        if sms_code != settings.MOCK_SMS_CODE:
-            raise AppException(status_code=401, detail="验证码错误", code="40103")
-
-        # ---- 链接有效性 ----
-        # 契约 1.13：链接 7 天有效，首次换取成功后立即失效（used_at 置位）。
-        # 一次性本身就是最强的防转发手段，因此这里先按 token 找到记录，
-        # 再分别给出「已使用 / 已过期 / 已作废」的准确原因（都返回 40104，
-        # 但 message 不同，便于前端提示与客服排查）。
+    def _valid_invite(self, invite_token: str, phone: Optional[str] = None) -> CandidateInvite:
+        """按明文 token 找有效邀请；可选校验手机号。发码与兑换共用同一入口。"""
         token_hash = hashlib.sha256(invite_token.encode()).hexdigest()
         invite = (
             self.db.query(CandidateInvite)
@@ -65,14 +45,25 @@ class H5Service:
             raise AppException(status_code=401, detail="链接已被使用，请联系 HR 重新发送", code="40104")
         if invite.expires_at <= datetime.now():
             raise AppException(status_code=401, detail="链接已过期（7 天有效），请联系 HR 重新发送", code="40104")
+        if phone is not None and invite.phone != phone:
+            raise AppException(status_code=401, detail="手机号与邀请不一致", code="40102")
+        return invite
 
-        # ---- 手机号一致性 ----
-        if invite.phone != phone:
-            raise AppException(
-                status_code=401,
-                detail="手机号与邀请不一致",
-                code="40102",
-            )
+    def send_sms_code(self, invite_token: str, phone: str) -> dict:
+        """H5 点「获取验证码」：先确认邀请有效，再发码落库。"""
+        invite = self._valid_invite(invite_token, phone)
+        return SmsService(self.db).send_code(invite, phone)
+
+    def exchange_token(
+        self,
+        invite_token: str,
+        phone: str,
+        sms_code: str,
+    ) -> dict:
+        """候选人链接换 token（动态验证码，一次性链接）"""
+        # 先校验邀请与手机号，避免用错误手机号探测验证码状态
+        invite = self._valid_invite(invite_token, phone)
+        SmsService(self.db).verify_code(invite, phone, sms_code)
 
         # ---- 标记为已使用（一次性：此后任何换取都会被拒）----
         invite.used_at = datetime.now()
@@ -80,7 +71,7 @@ class H5Service:
         self.db.commit()
 
         # ---- 姓名（档案可能已合并/删除，查不到就留空，不阻断换 token）----
-        profile = self.db.query(TalentProfile).get(invite.profile_id)
+        profile = self.db.get(TalentProfile, invite.profile_id)
         name = profile.name if profile else ""
 
         # ---- 生成 accessToken（2 小时，scope=candidate，sub=profile_id）----

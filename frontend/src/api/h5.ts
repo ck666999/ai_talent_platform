@@ -87,6 +87,16 @@ export interface H5UploadStatus {
   confidence: number | null
 }
 
+export interface H5SmsSendResult {
+  sent: boolean
+  expiresIn: number
+  resendAfter: number
+}
+
+export function sendSmsCode(data: { inviteToken: string; phone: string }) {
+  return service.post<never, H5Response<H5SmsSendResult>>('/h5/sms/send', data)
+}
+
 export function exchangeToken(data: { inviteToken: string; phone: string; smsCode: string }) {
   return service.post<never, H5Response<H5TokenResult>>('/h5/token', data)
 }
