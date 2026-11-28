@@ -12,12 +12,15 @@ import {
   sendSmsCode,
   exchangeToken,
   getH5Profile,
+  saveH5Profile,
   h5Upload,
   getH5UploadStatus,
   saveH5Token,
   loadH5Token,
   clearH5Token,
   type H5Profile,
+  type H5Fillable,
+  type H5FillPayload,
   type H5UploadStatus,
 } from '@/api/h5'
 
@@ -45,10 +48,22 @@ watch(phone, () => {
   smsCode.value = ''
 })
 
-// ② 档案 + 上传
+// ② 档案 + 上传 / 补录
 const profile = ref<H5Profile | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const pickedFiles = ref<File[]>([])
+
+// fill_profile 用途：可编辑字段表单。用途由后端按邀请签发，前端不自行判断链接类型。
+const fillForm = ref<H5Fillable | null>(null)
+const fillInitial = ref<H5Fillable | null>(null)
+const fillSaving = ref(false)
+const fillSaved = ref(false)
+const EDU_OPTIONS = ['博士', '硕士', '本科', '大专', '高中', '中专', '初中']
+const FILL_KEYS: (keyof H5Fillable)[] = [
+  'email', 'city', 'gender', 'birthMonth', 'highestEdu', 'major', 'gradMonth',
+  'latestCompany', 'latestPosition', 'workYears', 'industry',
+  'position', 'expectCity', 'availableDate',
+]
 
 // ③ 进度
 const uploadTasks = ref<H5UploadStatus[]>([])
@@ -107,6 +122,15 @@ async function tryLoadProfile() {
     const res = await getH5Profile()
     profile.value = res.data
     candidateName.value = res.data.name || ''
+    // 仅 fill_profile 用途初始化补录表单；upload_resume 保持原上传流程
+    if (res.data.purpose === 'fill_profile') {
+      fillForm.value = { ...(res.data.fillable || {}) }
+      fillInitial.value = { ...(res.data.fillable || {}) }
+    } else {
+      fillForm.value = null
+      fillInitial.value = null
+    }
+    fillSaved.value = false
     step.value = 2
   } catch (e: any) {
     // token 过期/失效：清掉回到验证步，不提示吓人的文案
@@ -146,6 +170,61 @@ async function submitVerify() {
     errMsg.value = e.message || '验证失败'
   } finally {
     loading.value = false
+  }
+}
+
+function fillValue(key: keyof H5Fillable): string {
+  const v = fillForm.value?.[key]
+  return v === null || v === undefined ? '' : String(v)
+}
+
+/** 只提交发生变化的字段，避免用展示值覆盖后端真实值 */
+function buildFillPayload(): H5FillPayload {
+  const f = fillForm.value!
+  const initial = fillInitial.value!
+  const payload: H5FillPayload = {}
+
+  const setIfChanged = (key: keyof H5Fillable, group: 'basic' | 'work' | 'expectation', target: string) => {
+    const now = fillValue(key).trim()
+    const was = initial[key] === null || initial[key] === undefined ? '' : String(initial[key])
+    if (now === was) return
+    ;(payload[group] as Record<string, string>)![target] = now
+  }
+
+  setIfChanged('email', 'basic', 'email')
+  setIfChanged('city', 'basic', 'city')
+  setIfChanged('gender', 'basic', 'gender')
+  setIfChanged('birthMonth', 'basic', 'birthMonth')
+  setIfChanged('highestEdu', 'basic', 'highestEdu')
+  setIfChanged('major', 'basic', 'major')
+  setIfChanged('gradMonth', 'basic', 'gradMonth')
+  setIfChanged('latestCompany', 'work', 'latestCompany')
+  setIfChanged('latestPosition', 'work', 'latestPosition')
+  setIfChanged('workYears', 'work', 'workYears')
+  setIfChanged('industry', 'work', 'industry')
+  setIfChanged('position', 'expectation', 'position')
+  setIfChanged('expectCity', 'expectation', 'city')
+  setIfChanged('availableDate', 'expectation', 'availableDate')
+  return payload
+}
+
+async function submitFill() {
+  errMsg.value = ''
+  fillSaved.value = false
+  const payload = buildFillPayload()
+  if (!Object.keys(payload).length) {
+    errMsg.value = '请先修改需要补录的字段'
+    return
+  }
+  fillSaving.value = true
+  try {
+    await saveH5Profile(payload)
+    await tryLoadProfile()
+    fillSaved.value = true
+  } catch (e: any) {
+    errMsg.value = e.message || '保存失败'
+  } finally {
+    fillSaving.value = false
   }
 }
 
@@ -287,19 +366,63 @@ function logout() {
           </div>
         </dl>
 
-        <h3 class="card-subtitle">上传简历（补充资料）</h3>
-        <p class="tip">支持 pdf / docx / doc / jpg / png / txt / md，单个 ≤20MB，一次最多 3 个。解析后仅补充空缺字段，不会覆盖已有资料。</p>
-        <label class="file-btn">
-          <input ref="fileInput" type="file" multiple accept=".pdf,.docx,.doc,.jpg,.jpeg,.png,.txt,.md" @change="onPickFiles" />
-          {{ pickedFiles.length ? `已选 ${pickedFiles.length} 个文件` : '选择文件' }}
-        </label>
-        <ul v-if="pickedFiles.length" class="file-list">
-          <li v-for="f in pickedFiles" :key="f.name">{{ f.name }}</li>
-        </ul>
-        <p v-if="errMsg" class="err">{{ errMsg }}</p>
-        <button class="btn primary" :disabled="loading || !pickedFiles.length" @click="submitUpload">
-          {{ loading ? '上传中…' : '开始上传' }}
-        </button>
+        <!-- 用途 A：补全档案信息 —— 手工填写可补录字段 -->
+        <template v-if="fillForm">
+          <h3 class="card-subtitle">补全档案信息</h3>
+          <p class="tip">带 * 为 L2 关键字段。提交后即时更新档案与资料完整度；手机号不可在本页修改。</p>
+
+          <div class="fill-group">基本信息</div>
+          <label class="field"><span>邮箱</span><input v-model="fillForm.email" type="email" placeholder="电子邮箱" /></label>
+          <label class="field"><span>现居城市</span><input v-model="fillForm.city" type="text" placeholder="如：苏州" /></label>
+          <label class="field"><span>性别</span>
+            <select v-model="fillForm.gender" class="fill-select">
+              <option value="">请选择</option><option value="男">男</option><option value="女">女</option>
+            </select>
+          </label>
+          <label class="field"><span>出生年月</span><input v-model="fillForm.birthMonth" type="month" /></label>
+          <label class="field"><span>* 最高学历</span>
+            <select v-model="fillForm.highestEdu" class="fill-select">
+              <option value="">请选择</option>
+              <option v-for="e in EDU_OPTIONS" :key="e" :value="e">{{ e }}</option>
+            </select>
+          </label>
+          <label class="field"><span>专业</span><input v-model="fillForm.major" type="text" placeholder="如：会计学" /></label>
+          <label class="field"><span>毕业月份</span><input v-model="fillForm.gradMonth" type="month" /></label>
+
+          <div class="fill-group">工作背景</div>
+          <label class="field"><span>* 最近公司</span><input v-model="fillForm.latestCompany" type="text" placeholder="L2 关键字段" /></label>
+          <label class="field"><span>* 最近职位</span><input v-model="fillForm.latestPosition" type="text" placeholder="L2 关键字段" /></label>
+          <label class="field"><span>* 工作年限</span><input v-model="fillForm.workYears" type="number" min="0" max="60" step="0.1" placeholder="如：5" /></label>
+          <label class="field"><span>行业</span><input v-model="fillForm.industry" type="text" placeholder="如：企业服务" /></label>
+
+          <div class="fill-group">求职期望</div>
+          <label class="field"><span>期望岗位</span><input v-model="fillForm.position" type="text" placeholder="期望岗位" /></label>
+          <label class="field"><span>期望城市</span><input v-model="fillForm.expectCity" type="text" placeholder="期望城市" /></label>
+          <label class="field"><span>到岗时间</span><input v-model="fillForm.availableDate" type="date" /></label>
+
+          <p v-if="fillSaved" class="ok">已保存，档案信息与完整度已更新</p>
+          <p v-if="errMsg" class="err">{{ errMsg }}</p>
+          <button class="btn primary" :disabled="fillSaving" @click="submitFill">
+            {{ fillSaving ? '保存中…' : '提交补录信息' }}
+          </button>
+        </template>
+
+        <!-- 用途 B：上传简历文件 —— 保持原流程 -->
+        <template v-else>
+          <h3 class="card-subtitle">上传简历（补充资料）</h3>
+          <p class="tip">支持 pdf / docx / doc / jpg / png / txt / md，单个 ≤20MB，一次最多 3 个。解析后仅补充空缺字段，不会覆盖已有资料。</p>
+          <label class="file-btn">
+            <input ref="fileInput" type="file" multiple accept=".pdf,.docx,.doc,.jpg,.jpeg,.png,.txt,.md" @change="onPickFiles" />
+            {{ pickedFiles.length ? `已选 ${pickedFiles.length} 个文件` : '选择文件' }}
+          </label>
+          <ul v-if="pickedFiles.length" class="file-list">
+            <li v-for="f in pickedFiles" :key="f.name">{{ f.name }}</li>
+          </ul>
+          <p v-if="errMsg" class="err">{{ errMsg }}</p>
+          <button class="btn primary" :disabled="loading || !pickedFiles.length" @click="submitUpload">
+            {{ loading ? '上传中…' : '开始上传' }}
+          </button>
+        </template>
       </section>
 
       <!-- ③ 上传进度 -->
@@ -366,6 +489,16 @@ function logout() {
   font-size: 15px;
 }
 .field input:focus { outline: 2px solid #2563eb; outline-offset: 1px; border-color: #2563eb; }
+.fill-select {
+  width: 100%; box-sizing: border-box; height: 44px;
+  border: 1px solid #d1d5db; border-radius: 8px; padding: 0 12px;
+  font-size: 15px; background: #fff; color: #1f2937;
+}
+.fill-select:focus { outline: 2px solid #2563eb; outline-offset: 1px; border-color: #2563eb; }
+.fill-group {
+  font-size: 12px; font-weight: 600; color: #2563eb;
+  margin: 18px 0 8px; padding-left: 8px; border-left: 3px solid #2563eb;
+}
 .code-row { display: flex; gap: 8px; }
 .code-row input { flex: 1; min-width: 0; }
 .code-btn {

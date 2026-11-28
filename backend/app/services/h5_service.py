@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from app.models.candidate_invite import CandidateInvite
 from app.services.sms_service import SmsService
 from app.models.talent_profile import TalentProfile
-from app.core.security import create_access_token
+from app.core.security import create_candidate_token
 from app.core.config import settings
 from app.core.permission_context import apply_scope
 from app.exceptions import AppException
@@ -75,7 +75,10 @@ class H5Service:
         name = profile.name if profile else ""
 
         # ---- 生成 accessToken（2 小时，scope=candidate，sub=profile_id）----
-        access_token = create_access_token(subject=str(invite.profile_id), scope="candidate")
+        # purpose 由服务端按邀请记录签发，客户端无法伪造；补录接口据此隔离用途
+        access_token = create_candidate_token(
+            subject=str(invite.profile_id), purpose=invite.purpose
+        )
 
         return {
             "access_token": access_token,
@@ -83,6 +86,103 @@ class H5Service:
             "profile_id": str(invite.profile_id),
             "name": name or "",
             "phone_masked": f"{invite.phone[:3]}****{invite.phone[-4:]}" if invite.phone else "",
+        }
+
+    # ==========================================================
+    # 候选人侧：自助补录档案字段（purpose=fill_profile）
+    # ==========================================================
+    # 候选人可改字段白名单：排除 phone（邀请凭证）、薪资与住址明细。
+    # 与 PC 端共用 CAMEL_MAP / GROUP_FIELD_MAP / 数值日期转换，口径一致。
+    FILL_BASIC = {
+        "email", "city", "gender", "birth_month",
+        "highest_edu", "major", "grad_month",
+    }
+    FILL_WORK = {"latest_company", "latest_position", "work_years", "industry"}
+    FILL_EXPECT = {"expect_position", "expect_city", "available_date"}
+
+    def fill_profile(self, profile: TalentProfile, payload) -> dict:
+        """候选人自助补录：只改白名单字段，重算完整度与 L2 状态，写变更日志。"""
+        from datetime import date
+        from decimal import Decimal
+        from app.services.talent_service import (
+            CAMEL_MAP, GROUP_FIELD_MAP, NUMERIC_FIELDS, DATE_FIELDS,
+            compute_completeness, _to_decimal, _to_date,
+        )
+        from app.services.tag_service import TagService
+        from app.models.talent_change_log import TalentChangeLog
+
+        # 关键：依赖注入的 profile 可能绑定在另一个 Session 上，必须用当前 Session
+        # 重新加载，否则 setattr 的修改不会被本 Session 的 commit 持久化。
+        profile = self.db.get(TalentProfile, profile.id)
+
+        groups = (
+            ("basic", payload.basic, self.FILL_BASIC),
+            ("work", payload.work, self.FILL_WORK),
+            ("expectation", payload.expectation, self.FILL_EXPECT),
+        )
+        patches: dict = {}
+        for group_name, group, allowed in groups:
+            if group is None:
+                continue
+            for k, v in group.model_dump(exclude_unset=True).items():
+                attr = GROUP_FIELD_MAP.get(group_name, {}).get(k) or CAMEL_MAP.get(k)
+                if attr in allowed:
+                    patches[attr] = v
+
+        if not patches:
+            return {
+                "version": profile.version,
+                "completeness": float(profile.data_completeness or 0),
+                "status": profile.status,
+                "updatedFields": [],
+            }
+
+        updated = []
+        for attr, raw in patches.items():
+            old = getattr(profile, attr)
+            if attr in NUMERIC_FIELDS:
+                new = _to_decimal(raw)
+            elif attr in DATE_FIELDS:
+                new = _to_date(raw)
+            else:
+                new = raw.strip() if isinstance(raw, str) else raw
+            if str(old) == str(new):
+                continue
+            setattr(profile, attr, new)
+            self.db.add(TalentChangeLog(
+                profile_id=profile.id, field_name=attr,
+                old_value=None if old is None else str(old),
+                new_value=None if new is None else str(new),
+                source="candidate_self", changed_by=None,
+            ))
+            updated.append(attr)
+
+        if not updated:
+            return {
+                "version": profile.version,
+                "completeness": float(profile.data_completeness or 0),
+                "status": profile.status,
+                "updatedFields": [],
+            }
+
+        # 完整度 + L2 状态重算（与 PC 端 2.6 编辑口径一致）
+        completeness, missing_l2 = compute_completeness(profile)
+        profile.data_completeness = Decimal(str(completeness))
+        if profile.status in ("active", "incomplete"):
+            profile.status = "incomplete" if missing_l2 else "active"
+        profile.version = (profile.version or 0) + 1
+        profile.updated_at = datetime.now()
+
+        self.db.flush()
+        TagService(self.db).recalc_rules(profile, None)
+        self.db.commit()
+
+        return {
+            "version": profile.version,
+            "completeness": completeness,
+            "status": profile.status,
+            "missingL2": missing_l2,
+            "updatedFields": updated,
         }
 
     # ==========================================================

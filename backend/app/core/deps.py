@@ -150,3 +150,34 @@ def get_candidate_profile(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return profile
+
+
+def get_candidate_purpose(
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
+) -> str:
+    """读取候选人 token 里的用途声明（服务端签发，客户端无法伪造）。"""
+    payload = decode_token(credentials.credentials)
+    if payload is None or payload.get("scope") != "candidate":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="凭据无效",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return payload.get("purpose") or ""
+
+
+def require_candidate_purpose(expected: str):
+    """候选人用途隔离：token 里的 purpose 由服务端按邀请记录签发，不可伪造。"""
+    def checker(
+        credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
+    ) -> None:
+        payload = decode_token(credentials.credentials)
+        if (
+            payload is None
+            or payload.get("scope") != "candidate"
+            or payload.get("purpose") != expected
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="当前链接不支持该操作",
+            )
+    return checker

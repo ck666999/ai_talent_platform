@@ -54,8 +54,26 @@ export interface H5TokenResult {
   phone_masked: string
 }
 
+export interface H5Fillable {
+  email: string | null
+  city: string | null
+  gender: string | null
+  birthMonth: string | null
+  highestEdu: string | null
+  major: string | null
+  gradMonth: string | null
+  latestCompany: string | null
+  latestPosition: string | null
+  workYears: number | null
+  industry: string | null
+  position: string | null
+  expectCity: string | null
+  availableDate: string | null
+}
+
 export interface H5Profile {
   profileId: string
+  purpose: 'fill_profile' | 'upload_resume' | string
   name: string
   phoneMasked: string
   status: string
@@ -67,6 +85,39 @@ export interface H5Profile {
   city: string | null
   completeness: number | null
   dataAsOf: string | null
+  fillable: H5Fillable
+}
+
+/** H5 补录请求：分组结构与 PC 端 2.6 一致，只提交变更字段 */
+export interface H5FillPayload {
+  basic?: {
+    email?: string
+    city?: string
+    gender?: string
+    birthMonth?: string
+    highestEdu?: string
+    major?: string
+    gradMonth?: string
+  }
+  work?: {
+    latestCompany?: string
+    latestPosition?: string
+    workYears?: string
+    industry?: string
+  }
+  expectation?: {
+    position?: string
+    city?: string
+    availableDate?: string
+  }
+}
+
+export interface H5FillResult {
+  version: number
+  completeness: number
+  status: string
+  missingL2?: string[]
+  updatedFields: string[]
 }
 
 export interface H5UploadResult {
@@ -103,6 +154,10 @@ export function exchangeToken(data: { inviteToken: string; phone: string; smsCod
 
 export function getH5Profile() {
   return service.get<never, H5Response<H5Profile>>('/h5/profile')
+}
+
+export function saveH5Profile(payload: H5FillPayload) {
+  return service.put<never, H5Response<H5FillResult>>('/h5/profile', payload)
 }
 
 export function h5Upload(files: File[]) {

@@ -3,6 +3,7 @@
 POST /h5/sms/send       获取验证码（无需登录）
 POST /h5/token          链接换 token（无需登录）
 GET  /h5/profile        候选人查看本人档案摘要（token 需 scope=candidate）
+PUT  /h5/profile        候选人自助补录字段（仅 purpose=fill_profile）
 POST /h5/upload         候选人自助上传简历（同一解析管线，回填本人档案）
 GET  /h5/upload/{id}    候选人轮询自己上传的解析进度
 
@@ -16,9 +17,13 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, UploadFil
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.core.deps import get_candidate_profile
+from app.core.deps import (
+    get_candidate_profile, get_candidate_purpose, require_candidate_purpose,
+)
 from app.services.h5_service import H5Service
-from app.schemas.h5 import H5SmsSendRequest, H5TokenRequest, H5TokenResponse, ApiResponse
+from app.schemas.h5 import (
+    H5FillRequest, H5SmsSendRequest, H5TokenRequest, H5TokenResponse, ApiResponse,
+)
 
 router = APIRouter(prefix="/h5", tags=["候选人临时链接"])
 
@@ -48,11 +53,16 @@ def h5_token(
 
 
 @router.get("/profile", summary="候选人查看本人档案摘要")
-def h5_profile(profile=Depends(get_candidate_profile)):
+def h5_profile(
+    profile=Depends(get_candidate_profile),
+    purpose=Depends(get_candidate_purpose),
+):
     """候选人自查：只返回本人档案的摘要事实，手机号脱敏，不含身份证/薪资/住址。"""
     phone = profile.phone or ""
     return ApiResponse(code=0, data={
         "profileId": str(profile.id),
+        # 用途由服务端签发，前端据此决定展示补录表单还是上传区
+        "purpose": purpose,
         "name": profile.name,
         "phoneMasked": f"{phone[:3]}****{phone[-4:]}" if len(phone) >= 7 else "",
         "status": profile.status,
@@ -65,7 +75,39 @@ def h5_profile(profile=Depends(get_candidate_profile)):
         # 完整度字段名为 data_completeness；数据时效沿用 updated_at（与员工端详情口径一致）
         "completeness": float(profile.data_completeness) if profile.data_completeness is not None else None,
         "dataAsOf": profile.updated_at.isoformat() if profile.updated_at else None,
+        # 可补录字段当前值：仅 fill_profile 用途下发；只含非敏感字段
+        # （手机号维持脱敏、薪资/住址不下发）
+        "fillable": ({
+            "email": profile.email,
+            "city": profile.city,
+            "gender": profile.gender,
+            "birthMonth": profile.birth_month,
+            "highestEdu": profile.highest_edu,
+            "major": profile.major,
+            "gradMonth": profile.grad_month,
+            "latestCompany": profile.latest_company,
+            "latestPosition": profile.latest_position,
+            "workYears": float(profile.work_years) if profile.work_years is not None else None,
+            "industry": profile.industry,
+            "position": profile.expect_position,
+            "expectCity": profile.expect_city,
+            "availableDate": profile.available_date.isoformat() if profile.available_date else None,
+        } if purpose == "fill_profile" else None),
     })
+
+
+@router.put("/profile", summary="候选人自助补录档案字段")
+def h5_fill_profile(
+    payload: H5FillRequest,
+    profile=Depends(get_candidate_profile),
+    _purpose=Depends(require_candidate_purpose("fill_profile")),
+    db: Session = Depends(get_db),
+):
+    """仅 fill_profile 用途的链接可调用；只写白名单字段并重算完整度/L2 状态。
+    upload_resume 链接调用一律 403（用途由服务端签发在 token 里，客户端无法伪造）。
+    """
+    data = H5Service(db).fill_profile(profile, payload)
+    return ApiResponse(code=0, data=data)
 
 
 @router.post("/upload", summary="候选人自助上传简历")

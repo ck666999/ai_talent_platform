@@ -32,6 +32,46 @@ class InviteCreateRequest(BaseModel):
     )
 
 
+class H5FillBasic(BaseModel):
+    """
+    H5 候选人自助补录·基本信息。刻意不含 phone / 身份证 / 住址明细：
+    手机号是邀请凭证（改了就无法再验同一链接），其余敏感字段只在 PC 端维护。
+    """
+    email: Optional[str] = None
+    city: Optional[str] = None
+    gender: Optional[str] = None
+    birthMonth: Optional[str] = None
+    highestEdu: Optional[str] = None
+    major: Optional[str] = None
+    gradMonth: Optional[str] = None
+
+
+class H5FillWork(BaseModel):
+    """H5 候选人自助补录·工作背景（L2 关键字段开放）。"""
+    latestCompany: Optional[str] = None
+    latestPosition: Optional[str] = None
+    workYears: Optional[str] = None
+    industry: Optional[str] = None
+
+
+class H5FillExpectation(BaseModel):
+    """H5 候选人自助补录·求职期望（不含薪资，避免候选人端暴露薪酬口径）。"""
+    position: Optional[str] = None
+    city: Optional[str] = None
+    availableDate: Optional[str] = None
+
+
+class H5FillRequest(BaseModel):
+    """
+    H5 候选人自助补录请求。只提交变更字段（exclude_unset），服务端再做白名单过滤。
+    """
+    model_config = ConfigDict(populate_by_name=True)
+
+    basic: Optional[H5FillBasic] = None
+    work: Optional[H5FillWork] = None
+    expectation: Optional[H5FillExpectation] = None
+
+
 class H5TokenResponse(BaseModel):
     code: int = 0
     message: str = "success"

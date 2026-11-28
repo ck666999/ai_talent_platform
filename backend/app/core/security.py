@@ -57,6 +57,24 @@ def create_access_token(
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
+def create_candidate_token(subject: Union[str, Any], purpose: str) -> str:
+    """候选人 H5 token：在标准 accessToken 上附服务端签发的用途声明。
+
+    purpose 来自邀请记录（HR 创建时选定），客户端无法伪造；H5 补录接口据此
+    区分「补全档案信息」与「上传简历文件」两种用途。
+    """
+    import uuid
+
+    expire = datetime.now(timezone.utc) + timedelta(
+        minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    )
+    to_encode = {
+        "exp": expire, "sub": str(subject), "jti": uuid.uuid4().hex,
+        "scope": "candidate", "purpose": purpose,
+    }
+    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
 def create_refresh_token(subject: Union[str, Any]) -> str:
     """创建刷新令牌（refreshToken，默认 7 天）。
     带 jti：刷新轮换时作废旧 refreshToken，防止重放。"""
