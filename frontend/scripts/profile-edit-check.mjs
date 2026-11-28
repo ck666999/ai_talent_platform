@@ -51,5 +51,14 @@ check('diff 策略只提交变化字段', /editInitial[\s\S]*?now === before\) c
 check('保存后刷新详情与变更历史', /updateProfile[\s\S]*?await load\(\)[\s\S]*?await loadHistory\(\)/.test(detail))
 check('乐观锁 40904 提示', /40904/.test(detail))
 
+console.log('=== 前端：字段控件类型 ===')
+check('毕业月份使用月份选择器', /毕业月份[\s\S]{0,300}type="month"[\s\S]{0,240}value-format="YYYY-MM"/.test(detail))
+check('出生年月使用月份选择器', /出生年月[\s\S]{0,300}type="month"[\s\S]{0,240}value-format="YYYY-MM"/.test(detail))
+check('工作年限使用数字输入框', /工作年限[\s\S]{0,300}el-input-number[\s\S]{0,300}v-model="workYearsModel"/.test(detail))
+check('期望薪资使用数字输入框', /期望薪资[\s\S]{0,300}el-input-number[\s\S]{0,300}v-model="salaryMinModel"/.test(detail))
+check('最高薪资使用数字输入框', /最高薪资[\s\S]{0,300}el-input-number[\s\S]{0,300}v-model="salaryMaxModel"/.test(detail))
+check('到岗时间使用日期选择器', /到岗时间[\s\S]{0,300}type="date"[\s\S]{0,240}value-format="YYYY-MM-DD"/.test(detail))
+check('数字控件保持字符串提交契约', /String\(editForm\.value\[name\] \?\? ''\)\.trim\(\)/.test(detail))
+
 console.log(`\n结果 ${pass} PASS / ${fail} FAIL`)
 if (fail > 0) process.exit(1)

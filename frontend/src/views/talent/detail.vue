@@ -341,7 +341,14 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="毕业月份">
-              <el-input v-model="editForm.gradMonth" placeholder="YYYY-MM" />
+              <el-date-picker
+                v-model="editForm.gradMonth"
+                type="month"
+                value-format="YYYY-MM"
+                format="YYYY-MM"
+                placeholder="选择月份"
+                clearable
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -369,7 +376,14 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="出生年月">
-              <el-input v-model="editForm.birthMonth" placeholder="YYYY-MM" />
+              <el-date-picker
+                v-model="editForm.birthMonth"
+                type="month"
+                value-format="YYYY-MM"
+                format="YYYY-MM"
+                placeholder="选择月份"
+                clearable
+              />
             </el-form-item>
           </el-col>
         </el-row>
@@ -388,7 +402,14 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="工作年限" :class="{ 'l2-missing': editForm.workYears === '' }">
-              <el-input v-model="editForm.workYears" placeholder="如：5" />
+              <el-input-number
+                v-model="workYearsModel"
+                :min="0"
+                :max="60"
+                :step="1"
+                :precision="0"
+                controls-position="right"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -412,17 +433,36 @@
           </el-col>
           <el-col :span="12">
             <el-form-item label="期望薪资">
-              <el-input v-model="editForm.salaryMin" placeholder="最低（留空不修改）" />
+              <el-input-number
+                v-model="salaryMinModel"
+                :min="0"
+                :step="1000"
+                :precision="2"
+                controls-position="right"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="最高薪资">
-              <el-input v-model="editForm.salaryMax" placeholder="最高（留空不修改）" />
+              <el-input-number
+                v-model="salaryMaxModel"
+                :min="0"
+                :step="1000"
+                :precision="2"
+                controls-position="right"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="到岗时间">
-              <el-input v-model="editForm.availableDate" placeholder="YYYY-MM-DD" />
+              <el-date-picker
+                v-model="editForm.availableDate"
+                type="date"
+                value-format="YYYY-MM-DD"
+                format="YYYY-MM-DD"
+                placeholder="选择日期"
+                clearable
+              />
             </el-form-item>
           </el-col>
         </el-row>
@@ -559,6 +599,22 @@ const editSaving = ref(false)
 const editForm = ref<Record<string, string>>({})
 const editInitial = ref<Record<string, string>>({})
 
+// 数字控件用 number v-model，表单仍以字符串保存，保持提交契约不变（留空 = 不修改）
+function numericModel(name: string) {
+  return computed({
+    get: (): number | undefined => {
+      const raw = editForm.value[name]
+      return raw === '' || raw === null || raw === undefined ? undefined : Number(raw)
+    },
+    set: (v: number | undefined | null) => {
+      editForm.value[name] = v === undefined || v === null ? '' : String(v)
+    },
+  })
+}
+const workYearsModel = numericModel('workYears')
+const salaryMinModel = numericModel('salaryMin')
+const salaryMaxModel = numericModel('salaryMax')
+
 function formValue(obj: any, path: string[]): string {
   let cur = obj
   for (const k of path) cur = cur?.[k]
@@ -582,7 +638,7 @@ async function saveEdit() {
   const payload: TalentUpdatePayload = { version: Number(p.value.version) || 0 }
   let changed = 0
   for (const [name, meta] of Object.entries(EDIT_FIELDS)) {
-    const now = (editForm.value[name] ?? '').trim()
+    const now = String(editForm.value[name] ?? '').trim()
     const before = editInitial.value[name] ?? ''
     if (now === before) continue
     const group = payload[meta.group] || (payload[meta.group] = {} as any)
@@ -1184,6 +1240,10 @@ onMounted(() => {
 :deep(.l2-missing .el-input__wrapper),
 :deep(.l2-missing .el-select__wrapper) {
   box-shadow: 0 0 0 1px var(--warning, #e6a23c) inset;
+}
+:deep(.el-input-number),
+:deep(.el-date-editor) {
+  width: 100%;
 }
 
 @media (max-width: 768px) {
