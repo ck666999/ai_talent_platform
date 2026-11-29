@@ -188,7 +188,11 @@ function buildFillPayload(): H5FillPayload {
     const now = fillValue(key).trim()
     const was = initial[key] === null || initial[key] === undefined ? '' : String(initial[key])
     if (now === was) return
-    ;(payload[group] as Record<string, string>)![target] = now
+    // 首次命中该分组时先建桶，避免对 undefined 赋值导致整个提交静默失败
+    if (!payload[group]) {
+      Object.assign(payload, { [group]: {} })
+    }
+    ;(payload[group] as Record<string, string>)[target] = now
   }
 
   setIfChanged('email', 'basic', 'email')
