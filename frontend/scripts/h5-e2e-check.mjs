@@ -117,7 +117,8 @@ async function main() {
   const fileInput = await page.$('.file-btn input')
   await fileInput.uploadFile(resumePath)
   await page.click('.card .btn.primary')
-  await page.waitForFunction(() => document.body.innerText.includes('上传结果'), { timeout: 15000 })
+  // 上传接口含文件落盘 + 建任务，实测约 19s；15s 太短会误判为卡住
+  await page.waitForFunction(() => document.body.innerText.includes('上传结果'), { timeout: 45000 })
   await page.waitForFunction(
     () => document.body.innerText.includes('解析成功') || document.body.innerText.includes('解析失败'),
     { timeout: 30000 }

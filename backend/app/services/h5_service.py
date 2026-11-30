@@ -406,6 +406,27 @@ class H5Service:
             filled.append("work_years")
         if not profile.has_work_exp and (result.fields.get("latest_company") or result.fields.get("work_years")):
             profile.has_work_exp = 1
+
+        # 结构化经历落子表：与 HR 批量导入一致；已有记录时不覆盖，避免反复上传重复写
+        from app.models.talent_work_exp import TalentWorkExp
+        from app.models.talent_edu import TalentEdu
+        has_work = self.db.query(TalentWorkExp).filter_by(profile_id=profile.id).count() > 0
+        if not has_work:
+            for i, exp in enumerate(result.fields.get("work_experiences") or []):
+                self.db.add(TalentWorkExp(
+                    profile_id=profile.id, company=exp["company"],
+                    position=exp.get("position"), start_month=exp.get("start_month"),
+                    end_month=exp.get("end_month"), sort_no=i,
+                ))
+        has_edu = self.db.query(TalentEdu).filter_by(profile_id=profile.id).count() > 0
+        if not has_edu:
+            for edu in result.fields.get("educations") or []:
+                self.db.add(TalentEdu(
+                    profile_id=profile.id, school=edu.get("school"),
+                    degree=edu.get("degree"), start_month=edu.get("start_month"),
+                    end_month=edu.get("end_month"),
+                ))
+
         if result.field_confidence:
             merged = dict(profile.field_confidence or {})
             for k, v in result.field_confidence.items():

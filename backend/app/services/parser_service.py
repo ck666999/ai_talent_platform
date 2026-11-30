@@ -84,6 +84,44 @@ def _extract_pdf(data: bytes) -> str:
 
 
 # ---------- 字段抽取 ----------
+def _normalize_text(text: str) -> str:
+    """
+    去掉 PDF/DOCX 常插在汉字之间的空白，避免「中 建 三 局」「大 模 型」这类
+    连续汉字正则失配。只处理汉字与汉字/数字之间的空白，保留数字之间、
+    英文单词之间的空格，否则手机号「138... 256@...」会被粘成一个串。
+    """
+    text = re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", text)
+    text = re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=\d)", "", text)
+    text = re.sub(r"(?<=\d)\s+(?=[\u4e00-\u9fff])", "", text)
+    return text
+
+
+def _to_month(raw: str) -> Optional[str]:
+    """2023.05 / 2023-5 / 2023/05 → 2023-05"""
+    m = re.match(r"(19|20)(\d{2})[.\-/](\d{1,2})", raw.strip())
+    if not m:
+        return None
+    return f"{m.group(1)}{m.group(2)}-{int(m.group(3)):02d}"
+
+
+# PDF 抽取后常见「段落标题/个人信息标签」被正则一起吃进实体，做一次前缀清洗
+_NOISE_PREFIX = (
+    "工作经历", "项目经历", "教育背景", "教育经历", "自我评价", "专业技能",
+    "个人职责", "工作年限", "年经验", "工作经验", "项目介绍", "技术亮点",
+)
+
+
+def _trim_entity(name: str) -> str:
+    changed = True
+    while changed:
+        changed = False
+        for p in _NOISE_PREFIX:
+            if name.startswith(p) and len(name) > len(p):
+                name = name[len(p):]
+                changed = True
+    return name.strip()
+
+
 def _first(patterns: list[str], text: str) -> Optional[str]:
     for pat in patterns:
         m = re.search(pat, text)
@@ -115,6 +153,7 @@ def _extract_fields(text: str, filename: str) -> tuple[dict, dict]:
     """返回 (fields, field_confidence)"""
     fields: dict = {}
     conf: dict = {}
+    text = _normalize_text(text)
 
     name = _guess_name(text, filename)
     if name:
@@ -144,32 +183,56 @@ def _extract_fields(text: str, filename: str) -> tuple[dict, dict]:
         fields["work_years"] = years
         conf["work_years"] = 0.85
 
-    birth = re.search(r"(19|20)(\d{2})[年\-./](\d{1,2})", text)
+    # 出生年月：只在明确写出「出生/生日/birth」时才取；
+    # 不能拿工作经历里的 2023.05 当出生年月（宁可留空，不可错填）。
+    birth = re.search(
+        r"(?:出生(?:年月|日期)?|生日|birth)\s*[:：]?\s*(19|20)(\d{2})[年\-./](\d{1,2})",
+        text, flags=re.IGNORECASE,
+    )
     if birth:
         fields["birth_month"] = f"{birth.group(1)}{birth.group(2)}-{int(birth.group(3)):02d}"
-        conf["birth_month"] = 0.7
+        conf["birth_month"] = 0.8
+
+    # 性别：紧挨「岁 / 年龄 / 经验」的独立「男/女」才算，避免正文里的「男女」误判
+    gender = re.search(r"(?:岁|年龄)[^\n]{0,12}?(男|女)|(男|女)[^\n]{0,6}?(?:岁|经验)", text)
+    if gender:
+        fields["gender"] = gender.group(1) or gender.group(2)
+        conf["gender"] = 0.8
 
     city = next((c for c in CITY_WORDS if c in text), None)
     if city:
         fields["city"] = city
         conf["city"] = 0.8
 
-    # 公司：取含「公司/集团」的短行
-    for line in text.splitlines():
-        line = line.strip()
-        if 2 <= len(line) <= 40 and re.search(r"(公司|集团|科技|有限)", line):
-            fields["latest_company"] = line
-            conf["latest_company"] = 0.65
-            break
+    # 公司：优先取「XX有限公司 / XX集团」这样的完整公司名，而不是整行
+    # （整行常把职位、日期也带进来，导致字段又长又脏）
+    raw_company = _first([
+        r"([\u4e00-\u9fa5A-Za-z0-9]{2,20}(?:有限责任公司|有限公司|股份有限公司|集团|研究院|事务所))",
+        r"([\u4e00-\u9fa5A-Za-z0-9]{2,20}(?:科技|网络|信息|数据|智能))",
+    ], text)
+    company = _trim_entity(raw_company) if raw_company else None
+    if company:
+        fields["latest_company"] = company
+        conf["latest_company"] = 0.7
 
-    # 职位
-    for word in TITLE_WORDS:
-        if word in text:
-            m = re.search(rf"([\u4e00-\u9fa5A-Za-z]{{0,8}}{word})", text)
+    # 职位：紧跟公司名后面的那一段才算「最近职位」；没有公司锚点时再退回关键词搜索。
+    # 旧规则只往前抓 0~8 个字，会把「大模型应用开发工程师」截成「用开发」。
+    position = None
+    if company:
+        tail = text.split(raw_company, 1)[1][:60] if raw_company and raw_company in text else ""
+        seg = re.split(r"(?:19|20)\d{2}[.\-年/]|\n", tail)[0]
+        seg = re.sub(r"^[^\u4e00-\u9fa5A-Za-z]+", "", seg.strip())
+        if 2 <= len(seg) <= 20 and any(w in seg for w in TITLE_WORDS):
+            position = seg
+    if not position:
+        for word in TITLE_WORDS:
+            m = re.search(rf"([\u4e00-\u9fa5A-Za-z]{{2,12}}{word})", text)
             if m:
-                fields["latest_position"] = m.group(1)
-                conf["latest_position"] = 0.6
+                position = m.group(1)
                 break
+    if position:
+        fields["latest_position"] = position
+        conf["latest_position"] = 0.75 if company else 0.6
 
     # 期望薪资：20k / 20K / 20000元
     sal = _first([r"(\d{2,3})\s*[kK]", r"(\d{4,6})\s*元"], text)
@@ -179,6 +242,34 @@ def _extract_fields(text: str, filename: str) -> tuple[dict, dict]:
             v *= 1000
         fields["expect_salary_min"] = str(v)
         conf["expect_salary_min"] = 0.55
+
+    # ---- 结构化经历：供导入服务写入 talent_work_exp / talent_edu 子表 ----
+    # 只收「公司名 + 职位 + 起止月份」齐整的行，宁缺勿滥；不带置信度（非扁平字段）。
+    works: list[dict] = []
+    for line in text.splitlines():
+        line = line.strip()
+        m = re.match(
+            r"^([\u4e00-\u9fa5A-Za-z0-9]{2,20}(?:有限责任公司|有限公司|股份有限公司|集团|研究院|事务所))"
+            r"([\u4e00-\u9fa5A-Za-z]{2,20})"
+            r"((?:19|20)\d{2}[.\-/]\d{1,2})\s*[-~至]\s*((?:19|20)\d{2}[.\-/]\d{1,2}|至今)",
+            line,
+        )
+        if not m:
+            continue
+        works.append({
+            "company": _trim_entity(m.group(1)),
+            "position": m.group(2),
+            "start_month": _to_month(m.group(3)),
+            "end_month": None if m.group(4) == "至今" else _to_month(m.group(4)),
+        })
+    if works:
+        fields["work_experiences"] = works[:10]
+
+    # 学校：只收明确的「XX大学 / XX学院」，并去掉「年经验」「25岁男」等个人信息前缀
+    schools = re.findall(r"([\u4e00-\u9fa5]{2,12}(?:大学|学院))", text)
+    cleaned_schools = (s for s in (_trim_entity(x) for x in schools) if 2 <= len(s) <= 12)
+    if cleaned_schools:
+        fields["educations"] = [{"school": s} for s in dict.fromkeys(cleaned_schools)][:10]
 
     return fields, conf
 

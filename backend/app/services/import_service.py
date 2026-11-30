@@ -17,6 +17,8 @@ from app.exceptions import AppException
 from app.models.sys_file import SysFile
 from app.models.talent_parse_task import TalentParseTask
 from app.models.talent_profile import TalentProfile
+from app.models.talent_work_exp import TalentWorkExp
+from app.models.talent_edu import TalentEdu
 from app.models.talent_duplicate_log import TalentDuplicateLog
 from app.services import parser_service, storage_service
 from app.services.tag_service import TagService
@@ -215,6 +217,25 @@ class ImportService:
 
         self.db.add(profile)
         self.db.flush()
+
+        # ---- 结构化经历落子表：解析器只收齐整的行，这里按档案 ID 写入 ----
+        for i, exp in enumerate(fields.get("work_experiences") or []):
+            self.db.add(TalentWorkExp(
+                profile_id=profile.id,
+                company=exp["company"],
+                position=exp.get("position"),
+                start_month=exp.get("start_month"),
+                end_month=exp.get("end_month"),
+                sort_no=i,
+            ))
+        for edu in fields.get("educations") or []:
+            self.db.add(TalentEdu(
+                profile_id=profile.id,
+                school=edu.get("school"),
+                degree=edu.get("degree"),
+                start_month=edu.get("start_month"),
+                end_month=edu.get("end_month"),
+            ))
 
         task.profile_id = profile.id
         task.status = "success"
