@@ -105,13 +105,32 @@
         <el-form-item label="题目数量">
           <el-input-number v-model="form.questionCount" :min="3" :max="100" :step="1" />
         </el-form-item>
-        <el-form-item label="员工档案 ID" prop="profileIds">
-          <el-input
-            v-model="formProfileIdsText"
-            placeholder="多个 ID 用英文逗号分隔，如：1,2,3"
-          />
-          <div class="t-xs t-tertiary">员工档案 ID，可在人才档案页查看</div>
-        </el-form-item>
+          <el-form-item label="选择员工" prop="profileIds">
+            <el-select
+              v-model="form.profileIds"
+              multiple
+              filterable
+              clearable
+              collapse-tags
+              :collapse-tags-tooltip="true"
+              :loading="employeesLoading"
+              placeholder="输入姓名搜索并选择员工"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="emp in employeeOptions"
+                :key="emp.id"
+                :label="emp.name"
+                :value="emp.id"
+              >
+                <div class="emp-option">
+                  <span class="emp-name">{{ emp.name }}</span>
+                  <span class="emp-meta">{{ emp.latestCompany || '未填公司' }} · {{ emp.city || '未填城市' }}</span>
+                </div>
+              </el-option>
+            </el-select>
+            <div class="t-xs t-tertiary">仅显示员工类型的档案，可多选；列表按当前账号数据权限加载</div>
+          </el-form-item>
         <el-form-item label="截止日期">
           <el-date-picker v-model="form.deadlineAt" type="datetime" placeholder="选择截止时间" />
         </el-form-item>
@@ -133,6 +152,7 @@ import { reactive, ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { createTask, listTasks, listPapers, deleteTask as apiDeleteTask, type TaskCreateRequest, type PaperItem } from '@/api/exam'
+import { listTalent } from '@/api/talent'
 
 const route = useRoute()
 const paperOptions = ref<PaperItem[]>([])
@@ -177,10 +197,11 @@ const form = reactive<TaskCreateRequest>({
   force: false,
 })
 
-const formProfileIdsText = ref('')
+const employeeOptions = ref<Array<{ id: string; name: string; latestCompany: string | null; city: string | null }>>([])
+const employeesLoading = ref(false)
 const rules = {
   batchName: [{ required: true, message: '请输入批次名称', trigger: 'blur' }],
-  profileIds: [{ required: true, message: '请输入员工档案 ID', trigger: 'blur' }],
+  profileIds: [{ required: true, type: 'array', min: 1, message: '请至少选择一名员工', trigger: 'change' }],
 }
 
 async function reload() {
@@ -213,8 +234,26 @@ function openCreateDialog() {
   form.profileIds = []
   form.deadlineAt = ''
   form.force = false
-  formProfileIdsText.value = ''
   dialogVisible.value = true
+  loadEmployeeOptions()
+}
+
+async function loadEmployeeOptions() {
+  employeesLoading.value = true
+  try {
+    const res = await listTalent({ subjectType: 'employee', page: 1, pageSize: 100 })
+    employeeOptions.value = res.data.list.map((p) => ({
+      id: p.id,
+      name: p.name,
+      latestCompany: p.latestCompany,
+      city: p.city,
+    }))
+  } catch {
+    employeeOptions.value = []
+    ElMessage.warning('员工列表加载失败，请稍后重试')
+  } finally {
+    employeesLoading.value = false
+  }
 }
 
 async function doCreate() {
@@ -222,15 +261,10 @@ async function doCreate() {
     ElMessage.warning('请输入批次名称')
     return
   }
-  const ids = formProfileIdsText.value
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  if (ids.length === 0) {
-    ElMessage.warning('请输入至少一个员工档案 ID')
+  if (!form.profileIds || form.profileIds.length === 0) {
+    ElMessage.warning('请至少选择一名员工')
     return
   }
-  form.profileIds = ids
   creating.value = true
   try {
     const res = await createTask({ ...form })
@@ -321,5 +355,18 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   padding: 10px var(--space-4);
+}
+.emp-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.emp-name {
+  font-weight: 500;
+}
+.emp-meta {
+  font-size: 12px;
+  color: var(--color-text-secondary);
 }
 </style>
