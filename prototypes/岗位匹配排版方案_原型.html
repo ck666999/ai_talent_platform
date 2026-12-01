@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>岗位匹配页 · 排版方案原型</title>
+<style>
+:root{
+  --bg:#f5f7fa;
+  --surface:#ffffff;
+  --line:#e4e8ef;
+  --text:#1f2937;
+  --muted:#6b7280;
+  --primary:#2563eb;
+  --primary-light:#eef2ff;
+  --primary-border:#c7d2fe;
+  --ok:#16a34a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f6;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.5}
+.doc{max-width:1280px;margin:0 auto;padding:24px 20px 64px}
+.doc-head{background:#fff;border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:24px}
+.doc-head h1{font-size:20px;margin:0 0 6px}
+.doc-head p{margin:0;color:var(--muted);font-size:12px}
+.scheme{margin-bottom:34px}
+body:has(.scheme:target) .scheme:not(:target){display:none}
+.scheme-head{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:11px;background:#f1f5f9;color:#475569;font-size:11px;font-weight:600;border:1px solid var(--line)}
+.badge.rec{background:var(--primary-light);color:var(--primary);border-color:var(--primary-border)}
+.scheme-head h2{font-size:16px;margin:0}
+.scheme-head .desc{color:var(--muted);font-size:12px;margin:0}
+.browser{border:1px solid #cbd5e1;border-radius:10px;background:#fff;overflow:hidden}
+.chrome{height:36px;background:#f8fafc;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--muted);font-size:11px}
+.dot{width:9px;height:9px;border-radius:50%;background:#cbd5e1}
+.url{flex:1;max-width:420px;height:22px;border:1px solid var(--line);border-radius:11px;background:#fff;display:flex;align-items:center;padding:0 10px;color:#374151}
+.app{display:grid;grid-template-columns:190px minmax(0,1fr);min-height:548px}
+.side{background:#fff;border-right:1px solid var(--line);padding:10px 0}
+.brand{display:flex;align-items:center;gap:8px;padding:4px 14px 14px;font-weight:600;color:#111827}
+.brand-mark{width:24px;height:24px;border-radius:6px;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px}
+.nav{padding:2px 8px}
+.nav-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;color:#4b5563;margin-bottom:2px;font-size:12px}
+.nav-item.active{background:var(--primary-light);color:var(--primary);font-weight:600}
+.nav-ico{width:12px;height:12px;border:1.5px solid currentColor;border-radius:3px;opacity:.7}
+.nav-sub{padding:4px 10px 4px 30px;font-size:11px;color:var(--muted)}
+.main{min-width:0;background:var(--bg)}
+.topbar{height:52px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 18px}
+.search{width:280px;height:28px;border:1px solid var(--line);border-radius:6px;color:#9ca3af;display:flex;align-items:center;padding:0 10px;background:#fff;font-size:11px}
+.spacer{flex:1}
+.bell{width:22px;height:22px;border:1px solid var(--line);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;position:relative}
+.bell::after{content:"13";position:absolute;top:-6px;right:-12px;background:#ef4444;color:#fff;border-radius:8px;font-size:9px;padding:0 4px;line-height:14px}
+.userbox{display:flex;align-items:center;gap:8px;font-size:11px;color:#374151}
+.avatar{width:24px;height:24px;border-radius:50%;background:var(--primary-light);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600}
+.content{padding:16px 18px 22px}
+.page-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.page-head h2{font-size:18px;margin:0 0 4px}
+.sub{color:var(--muted);font-size:11px}
+.fake-btn{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 14px;border-radius:6px;background:var(--primary);color:#fff;font-size:12px}
+.fake-btn.ghost{background:#fff;color:var(--primary);border:1px solid var(--primary-border)}
+.fake-btn.sm{height:24px;padding:0 10px;font-size:11px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.panel-head{height:40px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:600;font-size:13px}
+.tools{display:flex;align-items:center;gap:8px}
+.select{height:24px;border:1px solid var(--line);border-radius:5px;color:var(--muted);display:flex;align-items:center;padding:0 8px;font-weight:400;font-size:11px}
+.rule{padding:10px 14px 8px;color:var(--muted);font-size:11px}
+.foot{border-top:1px solid var(--line);padding:10px 14px;color:var(--muted);font-size:11px}
+.cols-a{display:grid;grid-template-columns:230px minmax(0,1fr);gap:14px;align-items:start}
+.pos-list{padding:8px}
+.pos-item{padding:9px 10px;border:1px solid transparent;border-radius:6px;margin-bottom:6px}
+.pos-item.active{background:var(--primary-light);border-color:var(--primary-border);box-shadow:inset 3px 0 0 var(--primary)}
+.pos-name{font-weight:600;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pos-meta{color:var(--muted);font-size:11px}
+.tag{display:inline-block;padding:1px 6px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font-size:11px;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 14px}
+.stat{border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:#f8fafc}
+.stat.hi{background:var(--primary-light);border-color:var(--primary-border)}
+.stat b{display:block;font-size:16px;line-height:1.2}
+.stat span{font-size:11px;color:var(--muted)}
+.cards{padding:0 14px 10px}
+.cand{display:grid;grid-template-columns:68px 88px 52px minmax(0,1fr) 76px 24px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px;min-height:42px;align-items:center;background:#fff}
+.cand>div{padding:0 8px;border-right:1px solid var(--line);font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cand>div:last-child{border-right:0;text-align:center;color:var(--primary)}
+.cand .band{color:var(--primary);font-weight:600}
+.cand .gap{color:var(--ok)}
+.cand .muted{color:var(--muted);font-size:11px}
+.jobstrip{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 12px;display:flex;align-items:center;gap:8px;margin-bottom:12px;overflow:hidden}
+.jobstrip .label{font-weight:600;margin-right:4px;white-space:nowrap}
+.chip{height:28px;padding:0 12px;border:1px solid var(--line);border-radius:6px;display:flex;align-items:center;color:#4b5563;background:#fff;font-size:11px;white-space:nowrap}
+.chip.on{background:var(--primary-light);border-color:var(--primary-border);color:var(--primary);font-weight:600}
+.tr{display:grid;grid-template-columns:68px 88px 118px 52px minmax(0,1fr) 76px 24px;align-items:center;min-height:42px;border-bottom:1px solid var(--line);font-size:12px}
+.tr.th{background:#f8fafc;color:var(--muted);font-size:11px;min-height:34px}
+.tr>div{padding:0 10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tr>div:last-child{text-align:center;color:var(--primary)}
+.bar{height:6px;border-radius:3px;background:#e5e7eb;width:74px;position:relative;display:inline-block}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--primary)}
+.scorecell{display:flex;align-items:center;gap:8px}
+.cols-c{display:grid;grid-template-columns:170px 16px 178px 16px minmax(0,1fr);gap:8px;align-items:start}
+.arrow{display:flex;align-items:center;justify-content:center;height:210px;color:var(--primary);font-size:14px}
+.pane-title{padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:12px}
+.mini{padding:8px}
+.mini-item{padding:8px 10px;border:1px solid transparent;border-radius:6px;margin-bottom:6px}
+.mini-item.on{background:var(--primary-light);border-color:var(--primary-border)}
+.mini-row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.mini-name{font-weight:600}
+.mini-sub{color:var(--muted);font-size:11px;margin-top:3px}
+.detail-body{padding:12px}
+.score-box{background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.score-num{font-size:22px;font-weight:600;line-height:1.2}
+.sec-title{font-weight:600;margin:12px 0 8px;font-size:12px}
+.gate{display:flex;gap:6px;color:#374151;margin-bottom:6px;font-size:11px}
+.tick{color:var(--ok)}
+.meter{height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden;margin-top:5px}
+.meter i{display:block;height:100%;background:var(--primary)}
+.meter-row{margin-bottom:10px;font-size:11px;color:var(--muted)}
+.note{background:#fff;border:1px dashed #cbd5e1;border-radius:8px;padding:12px 16px;color:#475569;font-size:12px}
+.note b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="doc">
+  <div class="doc-head">
+    <h1>岗位匹配页 · 排版方案原型</h1>
+    <p>静态展示，所有控件仅作视觉示意、不响应点击；三套方案共用同一份演示数据，用于对比信息密度与扫读路径。</p>
+  </div>
+
+  <section class="scheme" id="schemeA">
+    <div class="scheme-head">
+      <span class="badge rec">方案 A · 推荐</span>
+      <h2>左岗位窄栏 + 右候选人横向卡片</h2>
+      <span class="desc">保留岗位列表，结果区改为横向分段卡片，并加档位分布概览</span>
+    </div>
+    <div class="browser">
+      <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">localhost:5173/match</span></div>
+      <div class="app">
+        <aside class="side">
+          <div class="brand"><span class="brand-mark">AI</span><span>数字化人才平台</span></div>
+          <div class="nav">
+            <div class="nav-item"><span class="nav-ico"></span>工作台</div>
+            <div class="nav-item"><span class="nav-ico"></span>待办 <span style="margin-left:auto;color:#ef4444">21</span></div>
+            <div class="nav-item"><span class="nav-ico"></span>人才档案</div>
+            <div class="nav-item"><span class="nav-ico"></span>简历导入</div>
+            <div class="nav-item active"><span class="nav-ico"></span>岗位匹配</div>
+            <div class="nav-item"><span class="nav-ico"></span>培训履历</div>
+            <div class="nav-item"><span class="nav-ico"></span>通知</div>
+            <div class="nav-item"><span class="nav-ico"></span>权限审批</div>
+            <div class="nav-item"><span class="nav-ico"></span>知识与决策</div>
+            <div class="nav-sub">知识库文档</div>
+            <div class="nav-sub">知识问答</div>
+          </div>
+        </aside>
+        <div class="main">
+          <div class="topbar">
+            <div class="search">搜索人 / 制度 / 岗位</div>
+            <div class="spacer"></div>
+            <div class="bell">铃</div>
+            <div class="userbox"><span class="avatar">系</span><span>系统管理员</span></div>
+          </div>
+          <div class="content">
+            <div class="page-head">
+              <div><h2>岗位匹配</h2><div class="sub">左侧选择岗位，右侧候选人横向卡片展示</div></div>
+              <span class="fake-btn">新建岗位</span>
+            </div>
+            <div class="cols-a">
+              <div class="panel">
+                <div class="panel-head"><span>岗位</span></div>
+                <div class="pos-list">
+                  <div class="pos-item"><div class="pos-name">demo_高级后端开发工程师</div><div class="pos-meta">技术部 · P7</div><span class="tag">tech</span> <span class="pos-meta">已匹配 5</span></div>
+                  <div class="pos-item active"><div class="pos-name">测试工程师 · 验证用</div><div class="pos-meta">技术部 · P7</div><span class="tag">tech</span> <span class="pos-meta">已匹配 5</span></div>
+                  <div class="pos-item"><div class="pos-name">demo_前端开发工程师</div><div class="pos-meta">前端组 · P5</div><span class="tag">tech</span> <span class="pos-meta">已匹配 5</span></div>
+                  <div class="pos-item"><div class="pos-name">demo_数据分析师</div><div class="pos-meta">技术部 · P6</div><span class="tag">tech</span> <span class="pos-meta">已匹配 5</span></div>
+                  <div class="pos-item"><div class="pos-name">demo_大客户销售经理</div><div class="pos-meta">销售部 · M2</div><span class="tag">sales</span> <span class="pos-meta">已匹配 5</span></div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head"><span>测试工程师 · 匹配结果</span><div class="tools"><span class="select">全部档位</span><span class="fake-btn sm">重新计算</span></div></div>
+                <div class="rule">口径：总分 = 能力分 × 0.9 + 技能加分，封顶 100 · 缺口项 0 = 无硬性技能缺口</div>
+                <div class="stats">
+                  <div class="stat hi"><b>4</b><span>高度匹配</span></div>
+                  <div class="stat"><b>2</b><span>较匹配</span></div>
+                  <div class="stat"><b>1</b><span>一般</span></div>
+                </div>
+                <div class="cards">
+                  <div class="cand"><div>李四</div><div class="band">高度匹配</div><div class="gap">0</div><div>某某科技有限公司 · 本科 深圳</div><div class="muted">1 个月前</div><div>→</div></div>
+                  <div class="cand"><div>孙八</div><div class="band">高度匹配</div><div class="gap">0</div><div>某某金融科技 · 本科 深圳</div><div class="muted">1 个月前</div><div>→</div></div>
+                  <div class="cand"><div>周九</div><div class="band">高度匹配</div><div class="gap">0</div><div>某某电商 · 硕士 深圳</div><div class="muted">1 个月前</div><div>→</div></div>
+                  <div class="cand"><div>王五</div><div class="band">高度匹配</div><div class="gap">1</div><div>某某网络科技 · 本科 深圳</div><div class="muted">1 个月前</div><div>→</div></div>
+                </div>
+                <div class="foot">另有 2 人因硬性条件或能力数据缺失被排除（未被淘汰，仅未出分）</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scheme" id="schemeB">
+    <div class="scheme-head">
+      <span class="badge">方案 B</span>
+      <h2>岗位改为顶部横向条 + 全宽结果表</h2>
+      <span class="desc">释放约 280px 宽度，可增加总分列；岗位多时顶部需横向滚动</span>
+    </div>
+    <div class="browser">
+      <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">localhost:5173/match</span></div>
+      <div class="app">
+        <aside class="side">
+          <div class="brand"><span class="brand-mark">AI</span><span>数字化人才平台</span></div>
+          <div class="nav">
+            <div class="nav-item"><span class="nav-ico"></span>工作台</div>
+            <div class="nav-item"><span class="nav-ico"></span>待办 <span style="margin-left:auto;color:#ef4444">21</span></div>
+            <div class="nav-item"><span class="nav-ico"></span>人才档案</div>
+            <div class="nav-item"><span class="nav-ico"></span>简历导入</div>
+            <div class="nav-item active"><span class="nav-ico"></span>岗位匹配</div>
+            <div class="nav-item"><span class="nav-ico"></span>培训履历</div>
+            <div class="nav-item"><span class="nav-ico"></span>通知</div>
+            <div class="nav-item"><span class="nav-ico"></span>权限审批</div>
+            <div class="nav-item"><span class="nav-ico"></span>知识与决策</div>
+            <div class="nav-sub">知识库文档</div>
+            <div class="nav-sub">知识问答</div>
+          </div>
+        </aside>
+        <div class="main">
+          <div class="topbar">
+            <div class="search">搜索人 / 制度 / 岗位</div>
+            <div class="spacer"></div>
+            <div class="bell">铃</div>
+            <div class="userbox"><span class="avatar">系</span><span>系统管理员</span></div>
+          </div>
+          <div class="content">
+            <div class="page-head">
+              <div><h2>岗位匹配</h2><div class="sub">顶部横向切换岗位，结果区全宽展示</div></div>
+              <span class="fake-btn">新建岗位</span>
+            </div>
+            <div class="jobstrip">
+              <span class="label">岗位</span>
+              <span class="chip">高级后端开发</span>
+              <span class="chip on">测试工程师 · 验证用</span>
+              <span class="chip">前端开发工程师</span>
+              <span class="chip">数据分析师</span>
+              <span class="chip">大客户销售经理</span>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span>测试工程师 · 匹配结果</span><div class="tools"><span class="select">全部档位</span><span class="fake-btn sm">重新计算</span></div></div>
+              <div class="rule">口径：总分 = 能力分 × 0.9 + 技能加分，封顶 100 · 缺口项 0 = 无硬性技能缺口</div>
+              <div class="tr th"><div>姓名</div><div>档位</div><div>总分</div><div>缺口</div><div>当前公司</div><div>数据时效</div><div></div></div>
+              <div class="tr"><div>李四</div><div class="band">高度匹配</div><div class="scorecell"><span class="bar"><i style="width:92%"></i></span>92.4</div><div class="gap">0</div><div>某某科技有限公司 · 本科 深圳</div><div class="muted">1 个月前</div><div>→</div></div>
+              <div class="tr"><div>孙八</div><div class="band">高度匹配</div><div class="scorecell"><span class="bar"><i style="width:88%"></i></span>88.1</div><div class="gap">0</div><div>某某金融科技 · 本科 深圳</div><div class="muted">1 个月前</div><div>→</div></div>
+              <div class="tr"><div>周九</div><div class="band">高度匹配</div><div class="scorecell"><span class="bar"><i style="width:86%"></i></span>85.6</div><div class="gap">0</div><div>某某电商 · 硕士 深圳</div><div class="muted">1 个月前</div><div>→</div></div>
+              <div class="tr"><div>王五</div><div class="band">高度匹配</div><div class="scorecell"><span class="bar"><i style="width:82%"></i></span>82.3</div><div class="gap">1</div><div>某某网络科技 · 本科 深圳</div><div class="muted">1 个月前</div><div>→</div></div>
+              <div class="foot">另有 2 人因硬性条件或能力数据缺失被排除（未被淘汰，仅未出分）</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scheme" id="schemeC">
+    <div class="scheme-head">
+      <span class="badge">方案 C</span>
+      <h2>三栏横向工作台：岗位 → 候选人 → 详情常驻</h2>
+      <span class="desc">详情不再用抽屉，交互方式发生变化，需单独确认</span>
+    </div>
+    <div class="browser">
+      <div class="chrome"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="url">localhost:5173/match</span></div>
+      <div class="app">
+        <aside class="side">
+          <div class="brand"><span class="brand-mark">AI</span><span>数字化人才平台</span></div>
+          <div class="nav">
+            <div class="nav-item"><span class="nav-ico"></span>工作台</div>
+            <div class="nav-item"><span class="nav-ico"></span>待办 <span style="margin-left:auto;color:#ef4444">21</span></div>
+            <div class="nav-item"><span class="nav-ico"></span>人才档案</div>
+            <div class="nav-item"><span class="nav-ico"></span>简历导入</div>
+            <div class="nav-item active"><span class="nav-ico"></span>岗位匹配</div>
+            <div class="nav-item"><span class="nav-ico"></span>培训履历</div>
+            <div class="nav-item"><span class="nav-ico"></span>通知</div>
+            <div class="nav-item"><span class="nav-ico"></span>权限审批</div>
+            <div class="nav-item"><span class="nav-ico"></span>知识与决策</div>
+            <div class="nav-sub">知识库文档</div>
+            <div class="nav-sub">知识问答</div>
+          </div>
+        </aside>
+        <div class="main">
+          <div class="topbar">
+            <div class="search">搜索人 / 制度 / 岗位</div>
+            <div class="spacer"></div>
+            <div class="bell">铃</div>
+            <div class="userbox"><span class="avatar">系</span><span>系统管理员</span></div>
+          </div>
+          <div class="content">
+            <div class="page-head">
+              <div><h2>岗位匹配</h2><div class="sub">岗位 → 候选人 → 详情，一屏完成对比</div></div>
+              <span class="fake-btn">新建岗位</span>
+            </div>
+            <div class="cols-c">
+              <div class="panel">
+                <div class="pane-title">岗位</div>
+                <div class="mini">
+                  <div class="mini-item"><div class="mini-name">高级后端开发</div><div class="mini-sub">技术部 · 已匹配 5</div></div>
+                  <div class="mini-item on"><div class="mini-name">测试工程师 · 验证用</div><div class="mini-sub">技术部 · 已匹配 5</div></div>
+                  <div class="mini-item"><div class="mini-name">前端开发工程师</div><div class="mini-sub">前端组 · 已匹配 5</div></div>
+                  <div class="mini-item"><div class="mini-name">数据分析师</div><div class="mini-sub">技术部 · 已匹配 5</div></div>
+                </div>
+              </div>
+              <div class="arrow">→</div>
+              <div class="panel">
+                <div class="pane-title">候选人 · 6</div>
+                <div class="mini">
+                  <div class="mini-item on"><div class="mini-row"><span class="mini-name">李四</span><span class="band">高度匹配</span></div><div class="mini-sub">92.4 分 · 缺口 0</div></div>
+                  <div class="mini-item"><div class="mini-row"><span class="mini-name">孙八</span><span class="band">高度匹配</span></div><div class="mini-sub">88.1 分 · 缺口 0</div></div>
+                  <div class="mini-item"><div class="mini-row"><span class="mini-name">周九</span><span class="band">高度匹配</span></div><div class="mini-sub">85.6 分 · 缺口 0</div></div>
+                  <div class="mini-item"><div class="mini-row"><span class="mini-name">王五</span><span class="band">高度匹配</span></div><div class="mini-sub">82.3 分 · 缺口 1</div></div>
+                </div>
+              </div>
+              <div class="arrow">→</div>
+              <div class="panel">
+                <div class="pane-title">匹配详情 · 李四</div>
+                <div class="detail-body">
+                  <div class="score-box"><div><div class="sub">总分</div><div class="score-num">92.40</div></div><span class="badge rec">高度匹配</span></div>
+                  <div class="sec-title">硬性门槛</div>
+                  <div class="gate"><span class="tick">✓</span><span>学历 · 本科 ≥ 本科</span></div>
+                  <div class="gate"><span class="tick">✓</span><span>工作年限 · 4 ≥ 3</span></div>
+                  <div class="gate"><span class="tick">✓</span><span>技能 · 无硬性缺口</span></div>
+                  <div class="sec-title">能力拆解</div>
+                  <div class="meter-row"><div style="display:flex;justify-content:space-between"><span>技术能力</span><span>86%</span></div><div class="meter"><i style="width:86%"></i></div></div>
+                  <div class="meter-row"><div style="display:flex;justify-content:space-between"><span>项目经验</span><span>78%</span></div><div class="meter"><i style="width:78%"></i></div></div>
+                  <div class="meter-row"><div style="display:flex;justify-content:space-between"><span>协作沟通</span><span>72%</span></div><div class="meter"><i style="width:72%"></i></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="note">
+    <b>落地提醒：</b>方案 A / B 只调整展示排版，接口和数据逻辑不变；方案 C 把“详情抽屉”改为“常驻面板”，属于交互方式变更。<br>
+    另：当前列表接口 <code>MatchListItem</code> 不返回 <code>totalScore</code>，B / C 中的分数与进度条仅作视觉示意；若采用，需先确认是否允许后端列表增加该字段，或改为只按档位展示。
+  </div>
+</div>
+</body>
+</html>
