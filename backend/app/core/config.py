@@ -60,9 +60,16 @@ class Settings(BaseSettings):
     EMBED_BATCH_SIZE: int = 32
 
     # ===== 缓存（Redis）=====
+    # 后端开关：local=进程内 dict（默认，零依赖）；redis=本地/远程 Redis。
+    # Redis 不可用时自动回退到 local，缓存永远不会成为故障源。
+    CACHE_BACKEND: str = "local"
+    CACHE_KEY_PREFIX: str = "talent:cache:v1:"
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
+    REDIS_DB: int = 0
     REDIS_PASSWORD: str = ""
+    REDIS_SOCKET_TIMEOUT: float = 1.0
+    REDIS_CONNECT_TIMEOUT: float = 1.0
 
     # ===== 对象存储（MinIO）=====
     MINIO_ENDPOINT: str = "http://localhost:9000"

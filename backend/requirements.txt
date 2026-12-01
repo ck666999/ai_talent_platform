@@ -18,3 +18,6 @@ minio==7.2.7
 
 # M3 知识库向量检索（Milvus 客户端；缺失时 kb 自动降级为 MySQL LIKE）
 pymilvus>=2.6,<3
+
+# 缓存后端（可选：CACHE_BACKEND=redis 时启用；缺失/连接失败自动回退进程内缓存）
+redis>=4.5,<9
