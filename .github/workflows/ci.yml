@@ -1,0 +1,139 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  # 1) 纯单元测试：不需要启动服务，最快给出反馈
+  backend-unit:
+    name: 后端单元测试（pytest）
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: talent_db
+          MYSQL_USER: talent
+          MYSQL_PASSWORD: talent_dev_pwd
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+
+    env:
+      # 关键：仓库里没有 .env（已 gitignore），不设这个会连默认 3306 而失败
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: "3307"
+      MYSQL_USER: talent
+      MYSQL_PASSWORD: talent_dev_pwd
+      MYSQL_DB: talent_db
+      RESET_MODE: tcp          # runner 上无 talent-mysql 容器，显式走 TCP 分支
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: 安装依赖（含 pytest）
+        run: pip install -r backend/requirements-dev.txt
+
+      - name: 初始化数据库（空库自动建表 + seed）
+        run: bash backend/tests/_reset_db.sh
+
+      - name: 运行 pytest
+        working-directory: backend
+        run: python -m pytest -q
+
+  # 2) 前端构建：vue-tsc 类型检查 + vite build
+  frontend-build:
+    name: 前端构建（含类型检查）
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 安装依赖
+        working-directory: frontend
+        run: npm ci
+
+      - name: 构建
+        working-directory: frontend
+        run: npm run build
+
+  # 3) 接口回归：起 uvicorn + 跑 11 个模块，每个模块前重置基线
+  api-regression:
+    name: 接口回归（11 模块）
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: talent_db
+          MYSQL_USER: talent
+          MYSQL_PASSWORD: talent_dev_pwd
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -proot"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: "3307"
+      MYSQL_USER: talent
+      MYSQL_PASSWORD: talent_dev_pwd
+      MYSQL_DB: talent_db
+      RESET_MODE: tcp          # runner 上无 talent-mysql 容器，显式走 TCP 分支
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: 安装依赖
+        run: pip install -r backend/requirements-dev.txt
+
+      - name: 初始化数据库
+        run: bash backend/tests/_reset_db.sh
+
+      - name: 启动后端并等待就绪
+        working-directory: backend
+        run: |
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8011 --log-level warning > /tmp/uvicorn.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:8011/health > /dev/null; then echo "backend ready"; exit 0; fi
+            sleep 1
+          done
+          echo "后端启动失败，日志如下："; cat /tmp/uvicorn.log; exit 1
+
+      - name: 跑接口回归
+        working-directory: backend
+        env:
+          PY: python
+        run: bash tests/_run_all.sh
+
+      - name: 失败时打印后端日志
+        if: failure()
+        run: tail -100 /tmp/uvicorn.log

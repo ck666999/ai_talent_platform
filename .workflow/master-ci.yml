@@ -1,0 +1,22 @@
+version: '1.0'
+name: ai-talent-ci
+displayName: AI数字化人才平台 CI
+triggers:
+  push:
+    branches:
+      precise:
+        - master
+stages:
+  - name: backend-test
+    displayName: 后端 pytest（无 DB 用例自动跳过）
+    strategy: naturally
+    steps:
+      - step: build@python
+        name: pytest_backend
+        displayName: 后端单元测试
+        pythonVersion: 3.9
+        commands:
+          - python3 -m pip install --upgrade pip
+          - pip3 config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
+          - pip3 install -r backend/requirements-dev.txt
+          - cd backend && python3 -m pytest

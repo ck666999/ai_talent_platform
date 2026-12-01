@@ -1,0 +1,44 @@
+# 依赖
+node_modules/
+.pnp/
+.pnp.js
+
+# 构建产物
+dist/
+dist-ssr/
+*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# 环境与密钥（模板 .env.example 需保留）
+.env
+.env.*
+!.env.example
+
+# 运行时产物
+uploads/
+storage/
+logs/
+*.log
+nohup.out
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# milvus-lite 嵌入式数据文件
+backend/data/
+
+# 本地自动化会话（含有效 token，不入库；gen_session.py 生成）
+backend/.session.json

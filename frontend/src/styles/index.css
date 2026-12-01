@@ -1,0 +1,795 @@
+/**
+ * 全局样式与设计令牌 - 对齐《UI设计系统 v1》
+ *
+ * 几个刻意的选择：
+ *  - 警示色用琥珀 #D97706 而非纯黄：纯黄在白底对比度不足，文字放上去看不清
+ *  - 匹配档位用同色系渐进（绿→青→蓝→灰）而非红绿对立：
+ *    匹配不是「好坏」，是「接近程度」，红绿会让人把「不合适」读成「这人不行」
+ *  - 页面底色 #F9FAFB 而非纯白：卡片才能靠白底浮起来
+ *
+ * v2 修订（本次前端视觉优化）：
+ *  - 辅助文字由 #9CA3AF 改为 #6B7280。原值在白底对比度仅 2.5:1，
+ *    未达 WCAG AA 的 4.5:1 —— 而它被用在时间戳、说明、来源等 28 处，
+ *    属于「看得见但读不清」。禁用态才保留 #9CA3AF。
+ *  - 新增间距/层级/尺寸令牌，避免各页 px 值各写各的。
+ *  - 新增统一焦点环、动效降级、表格横向滚动容器。
+ */
+:root {
+  /* ---- 主色 ---- */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-active: #1e40af;
+  --color-primary-light: #eff6ff;
+  --color-primary-border: #bfdbfe;
+
+  /* ---- 语义色 ---- */
+  --color-success: #16a34a;
+  --color-success-light: #f0fdf4;
+  --color-warning: #d97706;
+  --color-warning-light: #fffbeb;
+  --color-warning-deep: #92400e;
+  --color-danger: #dc2626;
+  --color-danger-light: #fef2f2;
+
+  /* ---- 文本（对比度见设计系统 1.5 节）---- */
+  --text-primary: #111827; /* 16.1:1 */
+  --text-secondary: #374151; /* 10.3:1 */
+  --text-tertiary: #6b7280; /* 4.8:1 刚好达标，不再淡化 */
+  --text-disabled: #9ca3af; /* 2.5:1，仅用于禁用态 */
+  --text-inverse: #ffffff;
+
+  /* ---- 背景与描边 ---- */
+  --bg-page: #f9fafb;
+  --bg-card: #ffffff;
+  --bg-hover: #f3f4f6;
+  --bg-fill: #f3f4f6;
+  --border-base: #e5e7eb;
+  --border-strong: #d1d5db;
+  --border-light: #f3f4f6;
+
+  /* ---- 圆角 / 阴影 ---- */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  /* 阴影分三层：静止贴地、悬停抬升、浮层弹出。数值压低，避免后台工具显得「浮夸」 */
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --shadow-hover: 0 2px 4px rgba(16, 24, 40, 0.05), 0 6px 16px rgba(16, 24, 40, 0.08);
+  --shadow-pop: 0 8px 24px rgba(16, 24, 40, 0.12);
+
+  /* ---- 字号 ---- */
+  --font-xs: 12px;
+  --font-sm: 13px;
+  --font-base: 14px;
+  --font-lg: 16px;
+  --font-xl: 20px;
+  --font-2xl: 28px;
+  --font-3xl: 32px;
+
+  /* ---- 行高 / 字距（中文标题收紧字距更紧凑，正文放宽更好读）---- */
+  --lh-tight: 1.25;
+  --lh-base: 1.5;
+  --lh-loose: 1.7;
+  --tracking-tight: -0.01em;
+  --tracking-wide: 0.02em;
+
+  /* ---- 间距（4 的倍数）---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* ---- 布局尺寸（供各页与布局共用，改一处全站生效）---- */
+  --header-h: 56px;
+  --sidebar-w: 200px;
+  --sidebar-w-narrow: 168px;
+  --page-max: 1320px;
+  --content-pad: 20px;
+
+  /* ---- 层级 ---- */
+  --z-sticky: 10;
+  --z-header: 20;
+  --z-drawer: 40;
+  --z-popover: 60;
+
+  /* ---- 动效 ---- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 0.15s;
+  --dur-base: 0.22s;
+
+  /* ============================================================
+     v3 视觉升级令牌（弥散光影 + 分层表面）
+     —— 只追加、不覆盖上面的 v2 令牌，所有既有页面零影响。
+     命名规则：--surface-* 表面 / --grad-* 渐变 / --glow-* 光晕 /
+               --shadow-* 阴影层级 / --ease-* 曲线 / --blur-* 毛玻璃
+     ============================================================ */
+  /* 表面层级：画布 → 卡片 → 悬浮，由远及近 */
+  --surface-canvas: #f5f7fb; /* 比 --bg-page 略冷的画布，衬托纯白卡片 */
+  --surface-raised: #ffffff;
+  --surface-sunken: #f8fafc;
+  /* 品牌渐变：主色同色系三段，登录页与品牌锚点共用 */
+  --grad-brand: linear-gradient(135deg, #1e40af 0%, #2563eb 52%, #3b82f6 100%);
+  --grad-brand-soft: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  /* 弥散光晕：低透明度主色，用于背景氛围光，不抢前景内容 */
+  --glow-blue: rgba(59, 130, 246, 0.35);
+  --glow-indigo: rgba(99, 102, 241, 0.28);
+  --glow-cyan: rgba(34, 211, 238, 0.22);
+  /* 聚焦光晕：输入框 focus 时的柔和外圈 */
+  --ring-focus: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  --ring-focus-strong: 0 0 0 4px rgba(37, 99, 235, 0.2);
+  /* 阴影层级 v3：比 v2 更柔、更散，用于悬浮卡片与登录表单 */
+  --shadow-soft: 0 1px 2px rgba(16, 24, 40, 0.03), 0 4px 12px rgba(16, 24, 40, 0.05);
+  --shadow-float: 0 4px 6px rgba(16, 24, 40, 0.04), 0 16px 40px rgba(16, 24, 40, 0.1);
+  --shadow-glow: 0 20px 60px rgba(37, 99, 235, 0.18);
+  /* 毛玻璃与增强了的弹性曲线 */
+  --blur-sm: 8px;
+  --blur-md: 16px;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  font-size: var(--font-base);
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-page);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* 阻止横向抖动：个别长英文串或宽表会撑破页面 */
+body {
+  overflow-x: hidden;
+}
+
+/* Element Plus 主色对齐设计系统 */
+:root {
+  --el-color-primary: #2563eb;
+  --el-color-primary-light-3: #5b8def;
+  --el-color-primary-light-5: #93b6f5;
+  --el-color-primary-light-7: #c3d7fa;
+  --el-color-primary-light-8: #d9e6fc;
+  --el-color-primary-light-9: #eff6ff;
+  --el-color-primary-dark-2: #1d4ed8;
+  --el-color-success: #16a34a;
+  --el-color-warning: #d97706;
+  --el-color-danger: #dc2626;
+  --el-text-color-primary: #111827;
+  --el-text-color-regular: #374151;
+  --el-text-color-secondary: #6b7280;
+  --el-text-color-placeholder: #9ca3af;
+  --el-border-color: #e5e7eb;
+  --el-border-color-light: #f3f4f6;
+  --el-border-color-lighter: #f3f4f6;
+  --el-border-radius-base: 8px;
+  --el-font-size-base: 14px;
+  --el-fill-color-blank: #ffffff;
+}
+
+/* ---------- 键盘可达性：只在键盘导航时给焦点环 ---------- */
+/* 鼠标点击也会触发 :focus-visible 的浏览器（旧 Safari）由 :focus:not(:focus-visible) 兜底 */
+:focus {
+  outline: none;
+}
+a:focus-visible,
+button:focus-visible,
+[tabindex]:focus-visible,
+.el-button:focus-visible,
+.el-radio-button__original-radio:focus-visible + .el-radio-button__inner,
+.el-menu-item:focus-visible,
+.el-input__inner:focus-visible,
+.el-select__wrapper:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+/* Element Plus 的输入类控件自带边框高亮，去掉重复的焦点环 */
+.el-input__inner:focus-visible,
+.el-select__wrapper:focus-visible {
+  outline: none;
+}
+
+/* ---------- 动效降级：系统开启「减少动态效果」时全部关掉 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 滚动条：默认细，悬停加深，避免抢视觉 ---------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d1d5db transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- 通用卡片 ---------- */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+/* 可点击的卡片才抬升：静态展示卡片跟着动会显得页面在「抖」 */
+.card-interactive {
+  transition: box-shadow var(--dur-base) var(--ease-out),
+    border-color var(--dur-fast) ease, transform var(--dur-base) var(--ease-out);
+}
+.card-interactive:hover {
+  box-shadow: var(--shadow-hover);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.card-title {
+  font-size: var(--font-base);
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: var(--tracking-tight);
+  /* 标题前加一条主色细线，给卡片一个稳定的视觉锚点 */
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.card-title::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--color-primary);
+  flex: 0 0 3px;
+}
+
+.card-body {
+  padding: var(--space-4);
+}
+
+/* ---------- 文字 ---------- */
+.t-secondary {
+  color: var(--text-secondary);
+}
+.t-tertiary {
+  color: var(--text-tertiary);
+}
+.t-sm {
+  font-size: var(--font-sm);
+}
+.t-xs {
+  font-size: var(--font-xs);
+}
+.t-bold {
+  font-weight: 600;
+}
+
+/* 中文标题与正文的断行：长英文/编号不撑破容器 */
+.t-break {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: 0;
+}
+
+/* ---------- 布局工具 ---------- */
+.row {
+  display: flex;
+  align-items: center;
+}
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.row-wrap {
+  flex-wrap: wrap;
+}
+.gap-4 {
+  gap: 4px;
+}
+.gap-8 {
+  gap: 8px;
+}
+.gap-12 {
+  gap: 12px;
+}
+.gap-16 {
+  gap: 16px;
+}
+
+/* ---------- 页面骨架：各页只需写 .page 内自己的内容 ---------- */
+.page {
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+
+.page-title {
+  margin: 0;
+  font-size: var(--font-xl);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+}
+
+.page-sub {
+  margin-top: 6px;
+  font-size: var(--font-sm);
+  line-height: var(--lh-base);
+  color: var(--text-tertiary);
+  letter-spacing: 0.01em;
+}
+
+/* 页头标题：多个页面在 <style scoped> 里都重复定义了 .page-title，
+   带 [data-v-xxx] 的局部规则权重更高，会盖掉上面的全局规则。
+   这里用更高权重把「页头」统一成一套标准：字号 / 字重 / 字距 / 主色竖线。
+   工作台已先行验证过这套观感，现提升为全站基线，避免逐页打补丁导致风格漂移。 */
+/* :is() 兼容两种根元素：多数页用 .page，system/users.vue 用 .user-list-page */
+.page > .page-head .page-title,
+:is(.page, .user-list-page) > .page-header .page-title {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.page > .page-head .page-title::before,
+:is(.page, .user-list-page) > .page-header .page-title::before {
+  content: '';
+  width: 4px;
+  height: 22px;
+  border-radius: 2px;
+  background: var(--color-primary);
+  flex: 0 0 4px;
+}
+/* 副标题：多数页用 .page-sub，也有用 .t-tertiary 的，一并加深到同一层级 */
+.page > .page-head .page-sub,
+.page > .page-head .t-tertiary,
+:is(.page, .user-list-page) > .page-header .page-sub,
+:is(.page, .user-list-page) > .page-header .t-tertiary {
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+/* 页头右侧的操作区：窄屏时换行，不被挤压变形 */
+.page-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- 统计小卡（培训 / 月报等页共用，避免各页重复造一套） ---------- */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.stat-tile {
+  background: var(--bg-card);
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.stat-tile-label {
+  font-size: var(--font-xs);
+  color: var(--text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stat-tile-value {
+  font-size: var(--font-2xl);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.stat-tile-value.is-ok {
+  color: var(--color-success);
+}
+.stat-tile-value.is-warn {
+  color: var(--color-warning);
+}
+.stat-tile-value.is-danger {
+  color: var(--color-danger);
+}
+.stat-tile-hint {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+@media (max-width: 900px) {
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* 手机上数值不跟着 --font-xl 降到 18px：统计数字是这页的主信息，要撑得住 */
+  .stat-tile-value {
+    font-size: 20px;
+  }
+}
+
+/* ---------- 空状态（M8.5 要求：引导文案 + 入口按钮，不能是空白块） ---------- */
+.empty-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 32px 12px;
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: var(--font-sm);
+}
+.empty-block .el-icon {
+  color: var(--text-disabled);
+}
+
+/* ---------- 骨架屏 ---------- */
+.skeleton {
+  background: linear-gradient(90deg, #f3f4f6 25%, #e9ebee 37%, #f3f4f6 63%);
+  background-size: 400% 100%;
+  animation: skeleton-loading 1.4s ease infinite;
+  border-radius: var(--radius-sm);
+}
+@keyframes skeleton-loading {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+
+/* ---------- 表格：窄屏横向滚动，不压缩内容 ---------- */
+/* 用法：<div class="table-scroll"><el-table ...></div>
+   el-table 自己会算宽度，外面这层只负责「不够宽时滚动，而不是把列挤成一条」。 */
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.table-scroll::-webkit-scrollbar {
+  height: 8px;
+}
+
+/* 表格内文字不换行时可省略，hover 用 tooltip 兜底 */
+.el-table {
+  --el-table-border-color: var(--border-base);
+  --el-table-header-bg-color: #fafbfc;
+  --el-table-row-hover-bg-color: var(--color-primary-light);
+}
+
+/* 表头做「安静但不模糊」的处理：字号收一档 + 字距放开 + 底色比纯白略沉，
+   这样表头与数据行有层次差，扫表时眼睛能立刻找到列边界 */
+.el-table th.el-table__cell {
+  font-weight: 600;
+  font-size: var(--font-sm);
+  letter-spacing: var(--tracking-wide);
+  color: var(--text-secondary);
+  background: #fafbfc;
+}
+.el-table th.el-table__cell > .cell {
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* 行高节奏：默认 14px 字号下 10px 上下的内边距，比 8px 更耐看也不至于松散 */
+.el-table .el-table__cell {
+  padding: 10px 0;
+}
+.el-table .cell {
+  line-height: 1.55;
+}
+
+/* 表格左右两端与卡片留出呼吸，避免文字贴边 */
+.el-table th.el-table__cell:first-child > .cell,
+.el-table td.el-table__cell:first-child > .cell {
+  padding-left: var(--space-4);
+}
+.el-table th.el-table__cell:last-child > .cell,
+.el-table td.el-table__cell:last-child > .cell {
+  padding-right: var(--space-4);
+}
+
+/* 分页器统一节奏，不再各页 margin 各写各的 */
+.el-pagination {
+  --el-pagination-button-bg-color: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tag 统一 6px 圆角与字重，避免 4px/999px 混用 */
+.el-tag {
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+/* ---------- 交互反馈：按下有手感，悬停有回应 ---------- */
+.el-button {
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+.el-button:not(.is-disabled):active {
+  transform: translateY(0.5px);
+}
+
+/* 可点击的非按钮容器（卡片、快捷入口、筛选项）统一给指针与过渡 */
+[class*='-item'],
+.filter,
+.chip {
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+/* ---------- v3 微交互增强（纯 CSS，不改任何组件行为） ---------- */
+/* 输入框聚焦：Element Plus 原生高亮之外叠一层柔和光晕，键盘/鼠标焦点都生效 */
+.el-input__wrapper {
+  transition: box-shadow var(--dur-base) var(--ease-out);
+}
+.el-input__wrapper.is-focus {
+  box-shadow: var(--ring-focus) inset !important;
+}
+/* 主要按钮悬停轻微抬升 + 光晕；按下回弹，disabled 不参与 */
+.el-button--primary:not(.is-disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
+}
+/* 可交互卡片悬停浮起（.card-interactive 已有 transform，这里只强化阴影手感） */
+.card-interactive:hover {
+  box-shadow: var(--shadow-float);
+}
+
+/* ---------- 路由过渡 ---------- */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.18s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+/* ---------- 移动端全局收敛 ---------- */
+@media (max-width: 768px) {
+  :root {
+    --content-pad: 12px;
+    --font-xl: 18px;
+  }
+
+  /* Element Plus 弹窗在手机上固定宽度会溢出屏幕 */
+  .el-dialog {
+    width: calc(100vw - 24px) !important;
+    max-width: 520px;
+    margin: 8vh auto 0 !important;
+  }
+  .el-message-box {
+    width: calc(100vw - 32px) !important;
+    max-width: 420px;
+  }
+  .el-drawer {
+    max-width: 88vw;
+  }
+
+  /* 表格在手机上字号略收，避免横向滚动条过早出现 */
+  .el-table {
+    font-size: var(--font-sm);
+  }
+  .el-table .cell {
+    padding: 0 8px;
+  }
+  /* 列多的表给一个下限宽度，配合外层 .table-scroll 横向滑动，
+     而不是把 8 列压成每列 40px、每格折成 4 行 */
+  .table-scroll--wide > .el-table {
+    min-width: 740px;
+  }
+
+  /* 筛选行：原来写死的 style="width: 240px" 在 375px 屏上会溢出，改为弹性 */
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .filters > .el-input,
+  .filters > .el-select,
+  .filters > .el-date-editor,
+  .filters > .el-input-number {
+    flex: 1 1 140px;
+    width: auto !important;
+    min-width: 0;
+  }
+
+  .card-body {
+    padding: var(--space-3);
+  }
+  .card-head {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .page-head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  /* 页头标题在小屏收敛，26px 会挤占过多横向空间 */
+  .page > .page-head .page-title,
+  :is(.page, .user-list-page) > .page-header .page-title {
+    font-size: 22px;
+  }
+  .page > .page-head .page-title::before,
+  :is(.page, .user-list-page) > .page-header .page-title::before {
+    height: 18px;
+  }
+}
+
+/* ============================================================
+   画布流 Canvas Flow（方案 A · 全站统一）
+   ------------------------------------------------------------
+   目标：去卡片外壳、连续白底画布、细线分区，替代"一块一块"的卡片感。
+   范围：仅作用于 .content 内的业务页（登录页/H5/404 不在此容器，不受影响）。
+   回退：删除本区块即可恢复原卡片式布局，各页面模板/脚本零改动。
+   特异性：用 body .content 前缀压过各页 scoped 的 .page/.page-head/.card 覆盖。
+   ============================================================ */
+
+/* 内容区：浅灰画布 → 纯白画布 */
+body .layout .content {
+  background: #fff;
+}
+
+/* 页面骨架：取消 1320px 限宽、白底铺满、统一留白 */
+body .content .page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: calc(var(--content-pad) + 4px) calc(var(--content-pad) + 8px) 32px;
+  min-height: calc(100vh - var(--header-h));
+  background: #fff;
+}
+
+/* 页头：细线分区，取消各页自带的 12~16px 下边距 */
+body .content .page > .page-head {
+  margin-bottom: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+/* 卡片统一去壳：透明 + 无边框 + 无阴影 + 无圆角 */
+body .content .card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+body .content .card > .card-body {
+  padding: 0;
+}
+body .content .card > .card-head {
+  min-height: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+
+/* 统计块去壳 + 浅色带竖线分栏（承接试点培训页效果） */
+body .content .stat-grid {
+  gap: 0;
+  margin: 16px 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-light);
+}
+body .content .stat-tile {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 var(--space-4);
+}
+body .content .stat-tile:first-child {
+  padding-left: 0;
+}
+body .content .stat-tile + .stat-tile {
+  border-left: 1px solid var(--border-light);
+}
+
+/* 例外：用户管理页用 .user-list-page 根类 + el-card，纳入同一套画布流 */
+body .content .user-list-page {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: calc(var(--content-pad) + 4px) calc(var(--content-pad) + 8px) 32px;
+  min-height: calc(100vh - var(--header-h));
+  background: #fff;
+}
+body .content .user-list-page > .page-header {
+  margin-bottom: 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+body .content .user-list-page .el-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+body .content .user-list-page .el-card > .el-card__body {
+  padding: 14px 0;
+}
+
+/* 小屏适配：统计带改为两列网格，去掉竖线（竖线在换行后会错位） */
+@media (max-width: 900px) {
+  body .content .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 0;
+  }
+  body .content .stat-tile + .stat-tile {
+    border-left: none;
+  }
+  body .content .stat-tile:nth-child(even) {
+    border-left: 1px solid var(--border-light);
+  }
+}

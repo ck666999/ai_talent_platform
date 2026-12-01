@@ -1,0 +1,23 @@
+# 后端依赖 - Python 3.10 + FastAPI
+fastapi==0.110.0
+uvicorn[standard]==0.27.0
+pydantic==2.5.0
+pydantic-settings==2.1.0
+sqlalchemy==2.0.23
+pymysql==1.1.0
+cryptography==42.0.5
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-multipart==0.0.6
+python-dateutil==2.8.2
+
+# M2 解析与存储（可选：缺失时自动降级，不阻塞启动）
+pypdf==4.1.0
+openpyxl==3.1.5
+minio==7.2.7
+
+# M3 知识库向量检索（Milvus 客户端；缺失时 kb 自动降级为 MySQL LIKE）
+pymilvus>=2.6,<3
+
+# 缓存后端（可选：CACHE_BACKEND=redis 时启用；缺失/连接失败自动回退进程内缓存）
+redis>=4.5,<9
