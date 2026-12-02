@@ -45,11 +45,17 @@ class Settings(BaseSettings):
     MILVUS_HOST: str = "localhost"
     MILVUS_PORT: int = 19530
     MILVUS_COLLECTION: str = "kb_chunks"
+    # 向量索引类型：milvus-lite 嵌入式下 HNSW 索引文件在 Windows 中文路径会落盘失败，
+    # 本地开发改用 FLAT（小规模切片暴力检索足够）；Milvus 服务器生产仍用 HNSW。
+    MILVUS_INDEX_TYPE: str = "HNSW"
     # 知识库向量检索开关：false=保持 MySQL LIKE 关键词降级模式（既有回归基线）
     KB_VECTOR_SEARCH: bool = False
-    # 向量检索最低置信度（相似度过滤）：openai(语义模型) 用 0.6；
+    # 向量检索最低置信度（相似度过滤）：openai(语义模型) 经 61 条自造标注样本标定为 0.54
+    # （负例最高 0.536、正例次低 0.5406，0.54 是正负例最优分离点：
+    #   0.5 会放行 4 条库外问题违反"无高置信必须拒答"红线；0.55 误杀 5 条真实相关问题。
+    #  评测脚本 tests/kb_golden_eval.py；正式验收须用甲方 60 题重新标定）。
     # hash 开发向量无语义能力，short query vs 长切片典型相似度 ~0.1-0.3，阈值须下调
-    VECTOR_MIN_SCORE_SEMANTIC: float = 0.6
+    VECTOR_MIN_SCORE_SEMANTIC: float = 0.54
     VECTOR_MIN_SCORE_HASH: float = 0.05
 
     # ===== Embedding（向量检索开启时生效）=====

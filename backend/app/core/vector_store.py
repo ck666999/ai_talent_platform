@@ -73,10 +73,16 @@ class VectorStore:
         ]
         schema = CollectionSchema(fields, description="kb chunks")
         index_params = self._client.prepare_index_params()
-        index_params.add_index(
-            field_name="vector", index_type="HNSW",
-            metric_type="COSINE", params={"M": 16, "efConstruction": 200},
-        )
+        index_type = (settings.MILVUS_INDEX_TYPE or "HNSW").upper()
+        # FLAT 无需索引文件，规避 milvus-lite 在 Windows 中文路径下 HNSW .idx 落盘失败；
+        # 服务器模式默认 HNSW，大规模数据仍用近似最近邻。
+        if index_type == "FLAT":
+            index_params.add_index(field_name="vector", index_type="FLAT", metric_type="COSINE")
+        else:
+            index_params.add_index(
+                field_name="vector", index_type="HNSW",
+                metric_type="COSINE", params={"M": 16, "efConstruction": 200},
+            )
         self._client.create_collection(
             settings.MILVUS_COLLECTION, schema=schema, index_params=index_params
         )

@@ -15,6 +15,7 @@
     - LLM 不可用：问答退化为“直接返回检索到的切片内容 + 条款级引用”，不生成模型摘要。
     - 两者都不可用时，系统仍可正常回答“基于已入库文档”的问题，只是不做语义向量检索和模型润色。
 """
+import json
 import re
 from datetime import datetime
 from typing import Optional
@@ -426,7 +427,10 @@ class KbService:
             confidence = min(0.95, 0.5 + 0.1 * len(top))
 
         # ---------- 写入 QA 日志 ----------
-        cited_ids = ",".join(str(c.id) for _, c in top)
+        # 数据库列 kb_qa_log.cited_chunk_ids 是 JSON（schema.sql:499）；
+        # 早期写成 "6,7" 逗号串会被 MySQL 拒绝（3140 Invalid JSON text），
+        # 这里改为合法 JSON 数组字符串，既保留 ID 列表语义也能落库。
+        cited_ids = json.dumps([int(c.id) for _, c in top])
         self._write_qa_log(
             ctx, q, answer, hit=True, confidence=confidence,
             cited_chunk_ids=cited_ids, conflict=conflict,

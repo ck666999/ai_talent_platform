@@ -14,8 +14,8 @@ const pngPath = resolve(root, 'assets/architecture-diagram.png')
 const svg = readFileSync(svgPath, 'utf-8')
 const browser = await puppeteer.launch({
   executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  headless: 'new',
-  args: ['--no-sandbox'],
+  headless: true,
+  args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu', '--disable-dev-shm-usage'],
 })
 const page = await browser.newPage()
 await page.setViewport({ width: 680, height: 636, deviceScaleFactor: 2 })

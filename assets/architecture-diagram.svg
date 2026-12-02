@@ -1,6 +1,6 @@
 <svg viewBox="0 0 680 636" width="100%" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">
 <title>AI 数字化人才平台整体架构分层图</title>
-<desc>五层架构横向铺开：用户层、应用服务层、专业能力层、基础模型层、基础设施层，层间用向下箭头表示调用方向，基础模型层以灰色胶囊标注为降级实现。</desc>
+<desc>五层架构横向铺开：用户层、应用服务层、专业能力层、基础模型层、基础设施层，层间用向下箭头表示调用方向，基础模型层中 Embedding 已升级为 bge-m3 语义向量（紫色胶囊），问答生成仍为规则降级（灰色胶囊）。</desc>
 <defs>
 <marker id="archArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
 <path d="M2 1L8 5L2 9" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
@@ -85,16 +85,18 @@
 
 <rect x="40" y="426" width="600" height="54" rx="14" fill="#f9fafb" stroke="#e5e7eb"/>
 <text x="56" y="451" font-size="15" font-weight="600" fill="#111827">④ 基础模型层</text>
-<text x="56" y="473" font-size="12" fill="#6b7280">多为降级实现</text>
-<g fill="#f3f4f6" stroke="#d1d5db" stroke-width="1">
+<text x="56" y="473" font-size="12" fill="#6b7280">Embedding已升级</text>
+<g fill="#f3e8ff" stroke="#a78bfa" stroke-width="1">
 <rect x="170" y="438" width="108" height="30" rx="15"/>
+</g>
+<g fill="#f3f4f6" stroke="#d1d5db" stroke-width="1">
 <rect x="284" y="438" width="108" height="30" rx="15"/>
 <rect x="398" y="438" width="108" height="30" rx="15"/>
 </g>
-<g font-size="12" fill="#4b5563" text-anchor="middle">
-<text x="224" y="453" dominant-baseline="central">Embedding 向量</text>
-<text x="338" y="453" dominant-baseline="central">规则引擎</text>
-<text x="452" y="453" dominant-baseline="central">大模型·未接对话</text>
+<g font-size="12" text-anchor="middle">
+<text x="224" y="453" dominant-baseline="central" fill="#4c1d95">Embedding·bge-m3</text>
+<text x="338" y="453" dominant-baseline="central" fill="#4b5563">规则引擎</text>
+<text x="452" y="453" dominant-baseline="central" fill="#4b5563">大模型·未接对话</text>
 </g>
 
 <line x1="395" y1="481" x2="395" y2="502" stroke="#9ca3af" stroke-width="1.5" marker-end="url(#archArrow)"/>
@@ -112,7 +114,7 @@
 </g>
 <g font-size="12" fill="#4c1d95" text-anchor="middle">
 <text x="224" y="531" dominant-baseline="central">MySQL 8</text>
-<text x="338" y="531" dominant-baseline="central">Milvus</text>
+<text x="338" y="531" dominant-baseline="central">Milvus-lite</text>
 <text x="452" y="531" dominant-baseline="central">MinIO</text>
 <text x="566" y="531" dominant-baseline="central">Redis / 缓存</text>
 <text x="224" y="569" dominant-baseline="central">FastAPI + Uvicorn</text>
