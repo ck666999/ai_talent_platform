@@ -1,6 +1,6 @@
 <svg viewBox="0 0 680 636" width="100%" role="img" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,-apple-system,'Segoe UI','Microsoft YaHei',sans-serif">
 <title>AI 数字化人才平台整体架构分层图</title>
-<desc>五层架构横向铺开：用户层、应用服务层、专业能力层、基础模型层、基础设施层，层间用向下箭头表示调用方向，基础模型层中 Embedding 已升级为 bge-m3 语义向量、问答答案生成已接入受约束大模型重组（均为紫色胶囊），规则引擎作为回退基线保留为灰色胶囊。</desc>
+<desc>五层架构横向铺开：用户层、应用服务层、专业能力层、基础模型层、基础设施层，层间用向下箭头表示调用方向，基础模型层中 Embedding 已升级为 bge-m3 语义向量、问答答案生成已接入受约束大模型重组（均为紫色胶囊），规则引擎作为回退基线保留为灰色胶囊；M7 任务编排已由 LangGraph 图执行器接管，定时扫描与重试仍由原调度器负责。</desc>
 <defs>
 <marker id="archArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
 <path d="M2 1L8 5L2 9" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
@@ -50,7 +50,7 @@
 <text x="566" y="183" dominant-baseline="central">M4 数据问数</text>
 <text x="224" y="221" dominant-baseline="central">M5 智能测评</text>
 <text x="338" y="221" dominant-baseline="central">M6 匹配与培训</text>
-<text x="452" y="221" dominant-baseline="central">M7 编排</text>
+<text x="452" y="221" dominant-baseline="central">M7 LangGraph</text>
 <text x="566" y="221" dominant-baseline="central">M8 工作台</text>
 <text x="224" y="259" dominant-baseline="central">H5 候选人服务</text>
 </g>

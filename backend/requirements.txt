@@ -12,6 +12,9 @@ python-multipart==0.0.6
 python-dateutil==2.8.2
 requests>=2.31,<3
 
+# M7 任务编排：LangGraph 执行内核（业务表与 API 保持兼容）
+langgraph==0.2.76
+
 # M2 解析与存储（可选：缺失时自动降级，不阻塞启动）
 pypdf==4.1.0
 openpyxl==3.1.5

@@ -1,14 +1,13 @@
 """
 多智能体编排 - M7，接口契约 3.7（6 个接口）
 
-架构决策（依据 M7.3-附，不是随手换框架）：
-    M7.3 把 LangGraph 定为「技术倾向，非技术决议，最终选型留待 S2 概要设计」。
-    同一个决议还写着「T1 本质是线性流程，仅一个分支，用 LangGraph 是为状态管理，
-    不是为复杂图结构，避免过度设计」。结论：**用自研轻量状态机 + 节点轨迹落库**。
-    - 状态持久化：orch_task.status + orch_node 逐节点记录，等价于 LangGraph 的 checkpoint
-    - 断点续跑：跳过 status=success 的节点、复用其 output_summary，等价于 resume
+架构决策（2026-12-03 LangGraph 替换）：
+    三条固定工作流已由 LangGraph StateGraph 接管执行、条件路由与运行时检查点。
+    业务节点仍复用本类方法，权限、数据表、API、人工确认和调度器保持不变。
+    - 状态持久化：orch_task.status + orch_node 逐节点记录是持久化 checkpoint
+    - 断点续跑：每次从成功节点重建图状态，跳过 success 节点并复用 output_summary
     - 可测试可复现：节点路径写死，不依赖模型自由规划（M7.1 的验收前提）
-    - 不引入未决策依赖：S2 若最终选 LangGraph，只需把 _execute 换成图执行器，接口不变
+    - 执行内核：orch_graph.py 构建图，_execute 仅负责调用与结果汇总
 
 三条固定工作流（M7.2）：
     T1 onboarding_package  档案 → 能力基线 → 匹配 → 缺口 → 入职包清单（待确认）
@@ -467,76 +466,38 @@ class OrchService:
     # ============================================================
     def _execute(self, task: OrchTask, ctx: PermContext,
                  from_node: Optional[str] = None) -> dict:
-        """按固定节点序列执行。已 success 的节点跳过并复用输出（续跑语义）。"""
+        """Execute the fixed workflow through the LangGraph kernel.
+
+        Durable checkpoints remain in orch_node. The graph is rebuilt from those
+        records on every invocation, which preserves restart/resume semantics
+        without tying business state to an in-process saver.
+        """
+        from app.services.orch_graph import build_orch_graph, initial_graph_state
+
         started = time.time()
         timeout = TIMEOUTS.get(task.type, 120)
         task.status = "running"
         task.started_at = task.started_at or datetime.now()
         self.db.commit()
 
-        outputs: dict = {}
-        resumed_from = None
-        status = "pending_confirm"
-
-        for node_key, node_name, seq in NODE_DEFS[task.type]:
-            # 已成功 → 复用，不重算
-            rec = (
-                self.db.query(OrchNode)
-                .filter(OrchNode.task_id == task.id, OrchNode.node_key == node_key)
-                .first()
+        graph = build_orch_graph(
+            self, task, ctx, timeout, started + timeout, from_node,
+        )
+        state = initial_graph_state(self, task)
+        try:
+            state = graph.invoke(
+                state,
+                config={"configurable": {"thread_id": f"orch-task-{task.id}"}},
             )
-            if rec and rec.status == "success" and rec.output_summary:
-                outputs[node_key] = rec.output_summary
-                continue
+        except Exception as exc:
+            # Graph infrastructure failure (rather than a business-node failure).
+            # Keep it retryable and visible through the existing task contract.
+            self._mark_failed(task, None, f"LangGraph: {type(exc).__name__}: {exc}", None)
+            state["error"] = {"message": str(exc), "retryable": True, "cost_ms": None}
+            state["failed_node"] = None
 
-            # 超时检查
-            if time.time() - started > timeout:
-                self._mark_failed(task, node_key, f"任务超时（>{timeout}s）", None)
-                status = "failed"
-                break
-
-            if rec is None:
-                rec = OrchNode(task_id=task.id, node_key=node_key, seq=seq,
-                               status="pending")
-                self.db.add(rec)
-                self.db.commit()
-                self.db.refresh(rec)
-
-            rec.status = "running"
-            rec.started_at = datetime.now()
-            self.db.commit()
-
-            node_start = time.time()
-            try:
-                summary = self._run_node(node_key, task, ctx, outputs)
-                rec.status = "success"
-                rec.output_summary = _jsonable(summary)
-                rec.error_msg = None
-                rec.finished_at = datetime.now()
-                rec.cost_ms = int((time.time() - node_start) * 1000)
-                self.db.commit()
-                outputs[node_key] = _jsonable(summary)
-                if resumed_from is None and from_node == node_key:
-                    resumed_from = node_key
-            except DataInsufficient as exc:
-                # 数据不足：不重试，直接中断
-                rec.status = "failed"
-                rec.error_msg = f"DATA_INSUFFICIENT: {exc.message}"[:512]
-                rec.finished_at = datetime.now()
-                self._mark_failed(task, node_key, exc.message, rec.cost_ms,
-                                  retryable=False)
-                status = "failed"
-                break
-            except Exception as exc:
-                rec.status = "failed"
-                rec.error_msg = f"{type(exc).__name__}: {exc}"[:512]
-                rec.finished_at = datetime.now()
-                rec.cost_ms = int((time.time() - node_start) * 1000)
-                self._mark_failed(task, node_key, f"{type(exc).__name__}: {exc}", rec.cost_ms)
-                status = "failed"
-                break
-
-        # 汇总结果
+        outputs = state.get("outputs") or {}
+        status = "failed" if state.get("error") else "pending_confirm"
         task.result = _jsonable(self._compose_result(task, outputs))
         task.status = status
         task.finished_at = datetime.now() if status != "pending_confirm" else None
@@ -550,7 +511,7 @@ class OrchService:
         )
         return {
             "status": status,
-            "resumedFrom": resumed_from,
+            "resumedFrom": state.get("resumed_from"),
             "result": task.result,
             "nodes": [
                 {"nodeKey": n.node_key, "seq": n.seq, "status": n.status,

@@ -32,7 +32,7 @@ os.environ.setdefault("no_proxy", "*")
 import pymysql
 import requests
 
-BASE = "http://127.0.0.1:8011/api/v1"
+BASE = os.environ.get("ORCH_API_BASE", "http://127.0.0.1:8011/api/v1").rstrip("/")
 OK, FAIL = [], []
 
 
