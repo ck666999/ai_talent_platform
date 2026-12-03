@@ -12,6 +12,7 @@
   - 阈值标定：输出所有命中 case 的 confidence 分布，供调整 VECTOR_MIN_SCORE_SEMANTIC
 """
 import json
+import os
 import statistics
 import sys
 import urllib.error
@@ -31,7 +32,7 @@ def api(method, path, token=None, body=None):
     if token:
         req.add_header("Authorization", "Bearer " + token)
     try:
-        with urllib.request.urlopen(req, timeout=40) as r:
+        with urllib.request.urlopen(req, timeout=int(os.environ.get("KB_EVAL_TIMEOUT", "40"))) as r:
             return r.status, json.loads(r.read().decode() or "{}")
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read().decode() or "{}")

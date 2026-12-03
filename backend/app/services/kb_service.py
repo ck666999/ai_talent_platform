@@ -16,6 +16,7 @@
     - 两者都不可用时，系统仍可正常回答“基于已入库文档”的问题，只是不做语义向量检索和模型润色。
 """
 import json
+import logging
 import re
 from datetime import datetime
 from typing import Optional
@@ -34,15 +35,17 @@ from app.models.kb_document import KbDocument
 from app.models.kb_qa_log import KbQALog
 from app.models.kb_miss_question import KbMissQuestion
 from app.models.sys_file import SysFile
+from app.services.kb_answer import GroundedAnswerGenerator
 from app.services.storage_service import save_upload, read_object
+
+logger = logging.getLogger("kb_service")
 
 # 三档权限对应的可见档级
 ACCESS_LEVELS_PUBLIC = ["public"]
 ACCESS_LEVELS_INTERNAL = ["public", "internal"]
 ACCESS_LEVELS_RESTRICTED = ["public", "internal", "restricted"]
 
-# 检索置信度阈值：低于此值视为未命中（降级模式下用关键词匹配命中数估算）
-CONFIDENCE_THRESHOLD = 0.6
+# 语义阈值统一从 settings.VECTOR_MIN_SCORE_SEMANTIC 读取，避免两处配置漂移。
 # 单次检索返回的切片数
 TOP_N = 5
 # 近似条款展示数
@@ -372,7 +375,7 @@ class KbService:
         kw_like = f"%{q}%"
 
         # 向量检索优先（KB_VECTOR_SEARCH=true 且 Milvus/embedding 就绪），失败降级 LIKE
-        scored, retrieval_mode = self._retrieve(ctx, q, levels)
+        scored, retrieval_mode, low_scored = self._retrieve(ctx, q, levels)
 
         top = scored[:TOP_N]
 
@@ -380,7 +383,7 @@ class KbService:
         if not top:
             self._write_qa_log(ctx, q, None, hit=False, confidence=0.0)
             self._record_miss(q)
-            approx = self._approx_clauses(q, levels, limit=APPROX_N)
+            approx = self._approx_clauses(q, levels, low_scored, limit=APPROX_N)
             return {
                 "answer": "未找到相关规定。",
                 "hit": False,
@@ -389,6 +392,7 @@ class KbService:
                 "guideToTalent": False,
                 "approximateClauses": approx,
                 "suggestion": "建议咨询 HR 或补充相关制度文档。",
+                "answerMode": "rule-miss",
             }
 
         # ---------- 多文档冲突检测（M3.3）：同一问题不同文档给不同答案 ----------
@@ -408,23 +412,49 @@ class KbService:
 
         conflict = len(doc_titles) > 1 and len(top) >= 2
 
-        # ---------- 生成答案（降级模式：直接返回最高相关度切片内容） ----------
-        best = top[0][1]
-        best_ver = self.db.query(KbDocVersion).filter(KbDocVersion.id == best.version_id).first()
-        best_doc = self.db.query(KbDocument).filter(KbDocument.id == best_ver.doc_id).first() if best_ver else None
-        answer = (
-            f"根据《{best_doc.title if best_doc else '未知文档'}》"
-            f"{best.chapter_path}：{best.content}"
-        )
-
-        if conflict:
-            answer += "\n\n注意：不同文档对此条款的表述存在不一致，建议咨询 HR 确认最终执行标准。"
-
         if retrieval_mode == "vector":
             # 向量模式：置信度 = top1 余弦相似度（0~1，已过阈值）
             confidence = min(0.99, top[0][0])
         else:
             confidence = min(0.95, 0.5 + 0.1 * len(top))
+
+        # ---------- 生成答案 ----------
+        best = top[0][1]
+        best_ver = self.db.query(KbDocVersion).filter(KbDocVersion.id == best.version_id).first()
+        best_doc = self.db.query(KbDocument).filter(KbDocument.id == best_ver.doc_id).first() if best_ver else None
+        answer = self._rule_answer(best, best_doc)
+        answer_mode = "rule"
+        model_version = "rule-based-v1"
+        prompt_version = "v1"
+        llm_status = None
+        llm_error = None
+        llm_latency_ms = None
+
+        # 只有命中且为向量检索时才尝试大模型重组；未命中绝不调用模型。
+        if settings.KB_ANSWER_MODE == "llm" and retrieval_mode == "vector":
+            try:
+                gen_result = GroundedAnswerGenerator().generate(q, top, citations)
+                llm_status = gen_result.status
+                llm_error = gen_result.error
+                llm_latency_ms = gen_result.latency_ms
+                if gen_result.status == "llm" and gen_result.answer:
+                    answer = gen_result.answer
+                    answer_mode = "llm"
+                    model_version = "llm-grounded-v1"
+                    prompt_version = settings.KB_LLM_PROMPT_VERSION
+                else:
+                    answer_mode = "rule-fallback"
+                    logger.info(
+                        "[kb] LLM 答案未采用 status=%s error=%s",
+                        gen_result.status, gen_result.error,
+                    )
+            except Exception as e:
+                llm_status = "exception"
+                answer_mode = "rule-fallback"
+                logger.warning("[kb] LLM 重组异常，回退规则答案: %s", e)
+
+        if conflict:
+            answer += "\n\n注意：不同文档对此条款的表述存在不一致，建议咨询 HR 确认最终执行标准。"
 
         # ---------- 写入 QA 日志 ----------
         # 数据库列 kb_qa_log.cited_chunk_ids 是 JSON（schema.sql:499）；
@@ -434,9 +464,11 @@ class KbService:
         self._write_qa_log(
             ctx, q, answer, hit=True, confidence=confidence,
             cited_chunk_ids=cited_ids, conflict=conflict,
+            model_version=model_version, prompt_version=prompt_version,
+            latency_ms=llm_latency_ms,
         )
 
-        return {
+        result = {
             "answer": answer,
             "hit": True,
             "citations": citations,
@@ -444,16 +476,25 @@ class KbService:
             "guideToTalent": False,
             "confidence": float(confidence),
             "retrieval": retrieval_mode,
+            "answerMode": answer_mode,
+            "modelVersion": model_version,
         }
+        if llm_status:
+            result["llmStatus"] = llm_status
+        if llm_error:
+            result["llmError"] = llm_error
+        return result
 
     # ---------- 检索实现（向量优先，LIKE 降级） ----------
 
-    def _retrieve(self, ctx: PermContext, q: str, levels: list) -> tuple[list, str]:
-        """返回 [(score, chunk), ...] 与检索模式标识。
+    def _retrieve(self, ctx: PermContext, q: str, levels: list) -> tuple[list, str, list]:
+        """返回 [(score, chunk), ...]、检索模式、未过阈值的低分切片（供兜底展示）。
 
         向量模式：embedding → Milvus 标量过滤（access_level）→ MySQL 按状态复核。
         任一环节失败或 KB_VECTOR_SEARCH=false → 关键词模式（原 LIKE 实现）。
+        低分切片已经过同样的权限与状态复核，只用于未命中时的近似条款展示。
         """
+        low_scored: list = []
         if settings.KB_VECTOR_SEARCH and self._embedder.healthy() and vector_store.available():
             min_score = (
                 settings.VECTOR_MIN_SCORE_HASH
@@ -479,15 +520,22 @@ class KbService:
                         .all()
                     )
                     by_vid = {c.vector_id: c for c in chunks}
+                    vector_scored = []
+                    vector_low = []
                     # cosine 相似度天然 0~1，按相似度降序
-                    scored = [
-                        (h["score"], by_vid[h["id"]])
-                        for h in hits
-                        if h["id"] in by_vid and h["score"] >= min_score
-                    ]
-                    scored.sort(key=lambda x: -x[0])
-                    if scored:
-                        return scored, "vector"
+                    for h in hits:
+                        if h["id"] not in by_vid:
+                            continue
+                        score = h["score"]
+                        if score >= min_score:
+                            vector_scored.append((score, by_vid[h["id"]]))
+                        elif score > 0:
+                            vector_low.append((score, by_vid[h["id"]]))
+                    vector_scored.sort(key=lambda x: -x[0])
+                    vector_low.sort(key=lambda x: -x[0])
+                    low_scored = vector_low
+                    if vector_scored:
+                        return vector_scored, "vector", low_scored
             except Exception as e:
                 print(f"[kb] 向量检索失败，降级关键词: {e}")
 
@@ -517,7 +565,7 @@ class KbService:
             if score > 0:
                 scored.append((score, c))
         scored.sort(key=lambda x: -x[0])
-        return scored, "keyword"
+        return scored, "keyword", low_scored
 
     # ---------- 私有辅助 ----------
 
@@ -531,9 +579,40 @@ class KbService:
         ql = q.lower()
         return any(m in ql for m in personal_markers)
 
-    def _approx_clauses(self, q: str, levels: list[str], limit: int = 3) -> list[dict]:
-        """未命中时返回最接近的 2~3 条相关条款（M3.4）。"""
-        kw = f"%{q[:4]}%"  # 用前 4 个字做模糊匹配
+    def _rule_answer(self, best: KbChunk, best_doc: Optional[KbDocument]) -> str:
+        """现有规则基线答案：直接引用最高相关切片，不依赖大模型。"""
+        title = best_doc.title if best_doc else "未知文档"
+        return f"根据《{title}》{best.chapter_path}：{best.content}"
+
+    def _approx_clauses(
+        self,
+        q: str,
+        levels: list[str],
+        low_scored: Optional[list] = None,
+        limit: int = 3,
+    ) -> list[dict]:
+        """未命中时返回最接近的条款（M3.4）。
+
+        优先使用向量检索中未过阈值的低分切片——它们已经过权限与 active 复核；
+        无向量结果时退回原来的前 4 字前缀 LIKE 匹配。
+        """
+        if settings.KB_APPROX_USE_VECTOR and low_scored:
+            out = []
+            for score, c in low_scored[:limit]:
+                ver = self.db.query(KbDocVersion).filter(KbDocVersion.id == c.version_id).first()
+                d = self.db.query(KbDocument).filter(KbDocument.id == ver.doc_id).first() if ver else None
+                out.append({
+                    "docTitle": d.title if d else "未知文档",
+                    "chapterPath": c.chapter_path,
+                    "content": c.content[:200] + ("…" if len(c.content) > 200 else ""),
+                    "score": float(score),
+                })
+            return out
+        return self._approx_clauses_by_prefix(q, levels, limit)
+
+    def _approx_clauses_by_prefix(self, q: str, levels: list[str], limit: int = 3) -> list[dict]:
+        """原兜底实现：用问题前 4 个字做 LIKE 模糊匹配。"""
+        kw = f"%{q[:4]}%"
         rows = (
             self.db.query(KbChunk)
             .join(KbDocVersion, KbDocVersion.id == KbChunk.version_id)
@@ -586,6 +665,9 @@ class KbService:
         confidence: Optional[float],
         cited_chunk_ids: Optional[str] = None,
         conflict: bool = False,
+        model_version: str = "rule-based-v1",
+        prompt_version: str = "v1",
+        latency_ms: Optional[int] = None,
     ) -> None:
         self.db.add(KbQALog(
             tenant_id=1,
@@ -596,9 +678,9 @@ class KbService:
             confidence=confidence,
             cited_chunk_ids=cited_chunk_ids,
             conflict=conflict,
-            model_version="rule-based-v1",
-            prompt_version="v1",
-            latency_ms=None,
+            model_version=model_version,
+            prompt_version=prompt_version,
+            latency_ms=latency_ms,
         ))
         self.db.commit()
 

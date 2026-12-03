@@ -58,6 +58,20 @@ class Settings(BaseSettings):
     VECTOR_MIN_SCORE_SEMANTIC: float = 0.54
     VECTOR_MIN_SCORE_HASH: float = 0.05
 
+    # ===== 知识问答答案生成策略 =====
+    # rule=保持现有模板拼接（默认，零行为变化）；llm=命中后尝试受约束大模型重组，失败自动回退。
+    KB_ANSWER_MODE: str = "rule"
+    KB_ANSWER_MODEL: str = "qwen2.5:7b-instruct"
+    KB_LLM_PROMPT_VERSION: str = "grounded-v1"
+    KB_LLM_TIMEOUT_SEC: float = 20.0
+    KB_LLM_MAX_TOKENS: int = 512
+    KB_LLM_TEMPERATURE: float = 0.1
+    KB_LLM_MAX_CONTEXT_CHARS: int = 5000
+    # 答案中的阿拉伯数字必须出现在引用切片中，否则视为越界并回退规则答案。
+    KB_LLM_STRICT_NUMBER_CHECK: bool = True
+    # 未命中时优先用向量低分结果生成 approximateClauses；关闭则退回前缀 LIKE。
+    KB_APPROX_USE_VECTOR: bool = True
+
     # ===== Embedding（向量检索开启时生效）=====
     # openai=调用 LLM_BASE_URL 的 /embeddings（生产，vLLM bge-m3）
     # hash=开发用确定性 n-gram 哈希向量（无 GPU/模型也能端到端验证链路，禁用于生产）
