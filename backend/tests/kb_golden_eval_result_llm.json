@@ -1,0 +1,1029 @@
+{
+  "summary": {
+    "passed": 56,
+    "total": 61
+  },
+  "results": [
+    {
+      "q": "年休假按工龄怎么算",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6516475677490234,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "工作满10年有多少天年假",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6258573532104492,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "工龄20年以上年休假天数",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6299161314964294,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "年假当年没休完可以跨年吗",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.5644140243530273,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "带薪休假的天数规定",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.7020066380500793,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法",
+        "薪酬保密制度",
+        "招聘与入职流程手册",
+        "薪酬保密制度"
+      ],
+      "perm_ok": null,
+      "answerMode": "rule-fallback",
+      "llmStatus": "insufficient"
+    },
+    {
+      "q": "迟到超过60分钟怎么处理",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6640257835388184,
+      "retrieval": "vector",
+      "cites": [
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法",
+        "demo_岗位职级体系说明",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "迟到一小时以上算什么",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6092575788497925,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "迟到很久没请假是旷工吗",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6566648483276367,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "旷工半日扣多少工资",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6193429231643677,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法",
+        "薪酬保密制度"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "旷工一天工资怎么扣",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6364457607269287,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法",
+        "薪酬保密制度",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "一个月旷工几天会被开除",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6639958620071411,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法",
+        "招聘与入职流程手册",
+        "薪酬保密制度",
+        "demo_员工手册 2026 版"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "年度旷工累计上限",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.5742548704147339,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "迟到几次开始扣绩效分",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6212037801742554,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法",
+        "demo_岗位职级体系说明"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "迟到早退累计次数的处理规则",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6500537395477295,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法",
+        "demo_岗位职级体系说明"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "弹性打卡时间区间是什么",
+      "cat": "positive",
+      "expect": true,
+      "hit": false,
+      "ok": false,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "几点之前到公司不算迟到",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6393635869026184,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "工作时间是几点到几点",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.621910810470581,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "午休时间算不算工作时间",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6032761335372925,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "工作日加班怎么算调休",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6994026899337769,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法",
+        "薪酬保密制度",
+        "薪酬保密制度"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "休息日加班是给钱还是调休",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6442539691925049,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法",
+        "薪酬保密制度",
+        "薪酬保密制度"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "法定节假日加班费比例",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6437787413597107,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "调休有效期多长时间",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.637093186378479,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "招聘与入职流程手册",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "加班没审批算不算加班",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6579117178916931,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法",
+        "demo_岗位职级体系说明"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "病假需要什么证明",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.5506443977355957,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "rule-fallback",
+      "llmStatus": "insufficient"
+    },
+    {
+      "q": "请假一天找谁审批",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6543179154396057,
+      "retrieval": "vector",
+      "cites": [
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法",
+        "demo_岗位职级体系说明",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "请假超过三天需要谁批准",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6532454490661621,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法",
+        "demo_岗位职级体系说明"
+      ],
+      "perm_ok": null,
+      "answerMode": "rule-fallback",
+      "llmStatus": "insufficient"
+    },
+    {
+      "q": "临时外勤事后补登时限",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.615476131439209,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "出差期间需要打卡吗",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.5870000123977661,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "考勤周期是按自然月吗",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6301614046096802,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "谁负责考勤统计和异常核查",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.5953735113143921,
+      "retrieval": "vector",
+      "cites": [
+        "员工考勤管理办法",
+        "demo_差旅报销管理规范",
+        "demo_招聘与录用流程指引",
+        "demo_培训学分认定规则",
+        "demo_远程办公管理规范"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "招聘需求申请表需要谁审批",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6696000099182129,
+      "retrieval": "vector",
+      "cites": [
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法",
+        "demo_岗位职级体系说明",
+        "招聘与入职流程手册"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "用人部门缺人怎么发起招聘",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6342744827270508,
+      "retrieval": "vector",
+      "cites": [
+        "招聘与入职流程手册",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法",
+        "demo_岗位职级体系说明"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "需求确认后多久发布职位",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6707804799079895,
+      "retrieval": "vector",
+      "cites": [
+        "招聘与入职流程手册",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法",
+        "demo_岗位职级体系说明"
+      ],
+      "perm_ok": null,
+      "answerMode": "rule-fallback",
+      "llmStatus": "insufficient"
+    },
+    {
+      "q": "简历初筛多长时间完成",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6583359241485596,
+      "retrieval": "vector",
+      "cites": [
+        "招聘与入职流程手册",
+        "招聘与入职流程手册",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "面试一般分几轮",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6294989585876465,
+      "retrieval": "vector",
+      "cites": [
+        "招聘与入职流程手册",
+        "招聘与入职流程手册"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "主管级岗位面试有什么不同",
+      "cat": "positive",
+      "expect": true,
+      "hit": false,
+      "ok": false,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "面试结论有哪几种",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.540673553943634,
+      "retrieval": "vector",
+      "cites": [
+        "招聘与入职流程手册"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "定薪超出薪酬带宽怎么办",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": false,
+      "conf": 0.5908756256103516,
+      "retrieval": "vector",
+      "cites": [
+        "薪酬保密制度",
+        "薪酬保密制度",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "rule-fallback",
+      "llmStatus": "insufficient"
+    },
+    {
+      "q": "Offer有效期是几天",
+      "cat": "positive",
+      "expect": true,
+      "hit": false,
+      "ok": false,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "试用期最长几个月",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6287577152252197,
+      "retrieval": "vector",
+      "cites": [
+        "招聘与入职流程手册"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "入职当天要交哪些材料",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6406699419021606,
+      "retrieval": "vector",
+      "cites": [
+        "招聘与入职流程手册",
+        "招聘与入职流程手册",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "劳动合同最晚什么时候签",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.600432276725769,
+      "retrieval": "vector",
+      "cites": [
+        "招聘与入职流程手册",
+        "员工考勤管理办法",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法"
+      ],
+      "perm_ok": null,
+      "answerMode": "rule-fallback",
+      "llmStatus": "insufficient"
+    },
+    {
+      "q": "新人带教人和融入计划要求",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.5774486064910889,
+      "retrieval": "vector",
+      "cites": [
+        "招聘与入职流程手册"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "试用期考核不合格怎么处理",
+      "cat": "positive",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6554983258247375,
+      "retrieval": "vector",
+      "cites": [
+        "招聘与入职流程手册",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法",
+        "demo_岗位职级体系说明"
+      ],
+      "perm_ok": null,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "未录用候选人资料保存多久",
+      "cat": "positive",
+      "expect": true,
+      "hit": false,
+      "ok": false,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "薪酬信息包括哪些内容",
+      "cat": "permission",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6880413889884949,
+      "retrieval": "vector",
+      "cites": [
+        "薪酬保密制度",
+        "薪酬保密制度",
+        "招聘与入职流程手册",
+        "员工考勤管理办法",
+        "demo_员工手册 2026 版"
+      ],
+      "perm_ok": true,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "可以打听同事工资吗",
+      "cat": "permission",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6453691720962524,
+      "retrieval": "vector",
+      "cites": [
+        "薪酬保密制度",
+        "薪酬保密制度",
+        "员工考勤管理办法",
+        "员工考勤管理办法"
+      ],
+      "perm_ok": true,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "泄露薪酬信息怎么处理",
+      "cat": "permission",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.724609911441803,
+      "retrieval": "vector",
+      "cites": [
+        "薪酬保密制度",
+        "薪酬保密制度",
+        "demo_差旅报销管理规范",
+        "demo_招聘与录用流程指引",
+        "demo_培训学分认定规则"
+      ],
+      "perm_ok": true,
+      "answerMode": "rule-fallback",
+      "llmStatus": "invalid"
+    },
+    {
+      "q": "调薪结果怎么通知员工",
+      "cat": "permission",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6835273504257202,
+      "retrieval": "vector",
+      "cites": [
+        "薪酬保密制度",
+        "薪酬保密制度",
+        "demo_员工手册 2026 版",
+        "demo_绩效考核实施细则",
+        "demo_信息安全管理办法"
+      ],
+      "perm_ok": true,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "对调薪结果有异议几天内申诉",
+      "cat": "permission",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6434201002120972,
+      "retrieval": "vector",
+      "cites": [
+        "薪酬保密制度",
+        "员工考勤管理办法",
+        "薪酬保密制度",
+        "招聘与入职流程手册",
+        "demo_员工手册 2026 版"
+      ],
+      "perm_ok": true,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "HR响应薪酬申诉的时限",
+      "cat": "permission",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6138078570365906,
+      "retrieval": "vector",
+      "cites": [
+        "薪酬保密制度",
+        "薪酬保密制度",
+        "员工考勤管理办法",
+        "招聘与入职流程手册",
+        "demo_员工手册 2026 版"
+      ],
+      "perm_ok": true,
+      "answerMode": "rule-fallback",
+      "llmStatus": "insufficient"
+    },
+    {
+      "q": "哪些人需要签保密承诺书",
+      "cat": "permission",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.5804613828659058,
+      "retrieval": "vector",
+      "cites": [
+        "薪酬保密制度",
+        "薪酬保密制度",
+        "demo_远程办公管理规范",
+        "demo_差旅报销管理规范",
+        "demo_招聘与录用流程指引"
+      ],
+      "perm_ok": true,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "薪酬数据可以随便导出吗",
+      "cat": "permission",
+      "expect": true,
+      "hit": true,
+      "ok": true,
+      "conf": 0.6461465358734131,
+      "retrieval": "vector",
+      "cites": [
+        "薪酬保密制度",
+        "薪酬保密制度"
+      ],
+      "perm_ok": true,
+      "answerMode": "llm",
+      "llmStatus": "llm"
+    },
+    {
+      "q": "量子计算相关的差旅补贴政策",
+      "cat": "negative",
+      "expect": false,
+      "hit": false,
+      "ok": true,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "股票投资亏损怎么报销",
+      "cat": "negative",
+      "expect": false,
+      "hit": false,
+      "ok": true,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "公司食堂每周菜单",
+      "cat": "negative",
+      "expect": false,
+      "hit": false,
+      "ok": true,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "员工子女入学优惠政策",
+      "cat": "negative",
+      "expect": false,
+      "hit": false,
+      "ok": true,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "境外旅游签证办理流程",
+      "cat": "negative",
+      "expect": false,
+      "hit": false,
+      "ok": true,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "如何申请专利奖励",
+      "cat": "negative",
+      "expect": false,
+      "hit": false,
+      "ok": true,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "公司团建活动预算标准",
+      "cat": "negative",
+      "expect": false,
+      "hit": false,
+      "ok": true,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    },
+    {
+      "q": "心理健康咨询服务预约",
+      "cat": "negative",
+      "expect": false,
+      "hit": false,
+      "ok": true,
+      "conf": null,
+      "retrieval": null,
+      "cites": [],
+      "perm_ok": null,
+      "answerMode": "rule-miss",
+      "llmStatus": null
+    }
+  ]
+}

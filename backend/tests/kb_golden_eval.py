@@ -81,6 +81,8 @@ def main():
             "hit": hit, "ok": ok, "conf": ans.get("confidence"),
             "retrieval": ans.get("retrieval"), "cites": cites,
             "perm_ok": None,
+            # 记录答案生成模式，便于核对 LLM 是否真正生效（断言本身只看 hit/引用/权限）
+            "answerMode": ans.get("answerMode"), "llmStatus": ans.get("llmStatus"),
         })
         # 权限结果记录到对应 case
         if case["category"] == "permission" and case["access_level"] == "restricted":
@@ -101,6 +103,12 @@ def main():
             by_cat[r["cat"]][0] += 1
     for cat, (p, t) in sorted(by_cat.items()):
         print(f"  {cat:10s}: {p}/{t} = {p/t:.1%}")
+
+    modes = {}
+    for r in results:
+        m = r.get("answerMode") or "-"
+        modes[m] = modes.get(m, 0) + 1
+    print("  答案模式分布: " + ", ".join(f"{k}={v}" for k, v in sorted(modes.items())))
 
     confs = [r["conf"] for r in results if r["hit"] and r["conf"] is not None]
     if confs:

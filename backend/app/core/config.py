@@ -64,7 +64,8 @@ class Settings(BaseSettings):
     KB_ANSWER_MODEL: str = "qwen2.5:7b-instruct"
     KB_LLM_PROMPT_VERSION: str = "grounded-v1"
     KB_LLM_TIMEOUT_SEC: float = 20.0
-    KB_LLM_MAX_TOKENS: int = 512
+    # 答案仅要求 2-4 句 + 引用 ID，短输出即可；过大值会显著拖慢 CPU 本地模型
+    KB_LLM_MAX_TOKENS: int = 160
     KB_LLM_TEMPERATURE: float = 0.1
     KB_LLM_MAX_CONTEXT_CHARS: int = 5000
     # 答案中的阿拉伯数字必须出现在引用切片中，否则视为越界并回退规则答案。
