@@ -50,6 +50,16 @@
               >
                 发送 H5 邀请
               </el-button>
+              <el-button
+                v-if="canConvertToEmployee"
+                size="small"
+                type="warning"
+                plain
+                :loading="converting"
+                @click="onConvertToEmployee"
+              >
+                转员工
+              </el-button>
             </div>
             <div class="sub t-sm t-tertiary">
               {{ p.work?.latestCompany || '—' }} · {{ p.work?.latestPosition || '—' }}
@@ -73,21 +83,89 @@
         </div>
       </div>
 
-      <!-- 低置信字段横幅：可确认的直接就地处理 -->
-      <div v-if="lowFields.length" class="low-banner">
-        <div>
-          <span class="t-bold">{{ lowFields.length }} 个字段置信度偏低</span>
-          <span class="t-xs">（{{ lowFields.join('、') }}）建议核对后再用</span>
+      <!-- 档案确认：列出所有低置信字段，可就地改正并逐项确认 / 全部确认 -->
+      <div v-if="confRows.length" class="card confirm-card">
+        <div class="card-head confirm-head">
+          <div class="confirm-head-left">
+            <span class="card-title">档案确认</span>
+            <span class="t-xs t-tertiary">
+              共 {{ confRows.length }} 个字段置信度低于 {{ CONF_THRESHOLD }}，按可信度从低到高排列
+            </span>
+          </div>
+          <el-tag size="small" effect="light" :type="statusType(p.status)">
+            {{ STATUS[p.status] || p.status }}
+          </el-tag>
         </div>
-        <el-button
-          v-if="canWrite"
-          size="small"
-          type="primary"
-          :loading="confirming"
-          @click="acceptHighConfidence"
-        >
-          接受置信度 ≥0.9 的字段
-        </el-button>
+        <div class="card-body">
+          <el-alert
+            v-if="p.status === 'pending_confirm'"
+            type="warning"
+            :closable="false"
+            show-icon
+            title="档案当前为「待确认」。确认任一字段后，系统会按 L2 关键字段完整度重算状态：齐全转「正常」，缺失转「待补全」。"
+            class="confirm-alert"
+          />
+          <div class="conf-table">
+            <div class="conf-tr conf-th">
+              <span>字段</span><span>置信度</span><span>当前值（可改正）</span><span>操作</span>
+            </div>
+            <div v-for="f in confRows" :key="f.key" class="conf-tr">
+              <span class="conf-name">
+                {{ f.label }}
+                <span class="t-xs t-tertiary conf-key">{{ f.key }}</span>
+              </span>
+              <span class="conf-score">
+                <span class="conf-bar"><i :style="{ width: Math.round(f.conf * 100) + '%' }" /></span>
+                <b class="num" :class="{ 'conf-low': f.conf < 0.7 }">{{ (f.conf * 100).toFixed(0) }}%</b>
+              </span>
+              <span class="conf-value">
+                <el-input
+                  v-model="f.draft"
+                  size="small"
+                  :disabled="!canWrite || !f.editable"
+                  :placeholder="f.editable ? '可在此改正后确认' : '仅确认，不回写'"
+                />
+                <span v-if="!f.editable" class="t-xs t-tertiary conf-hint">
+                  {{ f.displayOnly ? '脱敏/只读字段，不会回写' : '无写权限时仅可查看' }}
+                </span>
+              </span>
+              <span class="conf-action">
+                <el-button
+                  v-if="canWrite"
+                  size="small"
+                  type="primary"
+                  plain
+                  :loading="confirmingKey === f.key"
+                  :disabled="!!confirmingKey || confirmingAll || acceptingHigh"
+                  @click="confirmOne(f)"
+                >确认</el-button>
+                <span v-else class="t-xs t-tertiary">无写权限</span>
+              </span>
+            </div>
+          </div>
+          <div class="confirm-footer">
+            <span class="t-xs t-tertiary">
+              「确认」把字段标记为已核对；改动过的行会同时保存新值。留空提交不会清空原值。
+            </span>
+            <div class="confirm-btns">
+              <el-button
+                v-if="canWrite"
+                size="small"
+                :loading="acceptingHigh"
+                :disabled="!!confirmingKey || confirmingAll"
+                @click="acceptHighConfidence"
+              >仅接受 ≥0.9</el-button>
+              <el-button
+                v-if="canWrite"
+                size="small"
+                type="primary"
+                :loading="confirmingAll"
+                :disabled="!!confirmingKey || acceptingHigh"
+                @click="confirmAll"
+              >全部确认</el-button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="cols">
@@ -220,8 +298,8 @@
                 <div class="conf-track">
                   <div
                     class="conf-fill"
-                    :class="{ low: v < 0.7 }"
-                    :style="{ width: Math.min(100, v * 100) + '%' }"
+                    :class="{ low: Number(v) < CONF_THRESHOLD }"
+                    :style="{ width: Math.min(100, Number(v) * 100) + '%' }"
                   />
                 </div>
                 <span class="conf-val t-xs num">{{ (v * 100).toFixed(0) }}</span>
@@ -539,9 +617,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
-import { askTalentQa, confirmFields, createInvite, getTalent, getTalentHistory, updateProfile } from '@/api/talent'
+import { askTalentQa, confirmFields, convertToEmployee, createInvite, getTalent, getTalentHistory, updateProfile } from '@/api/talent'
 import type { InviteCreateData, TalentUpdatePayload } from '@/api/talent'
 import { useUserStore } from '@/stores/user'
 
@@ -562,9 +640,60 @@ const STATUS: Record<string, string> = {
 
 const p = ref<Record<string, any> | null>(null)
 const loading = ref(true)
-const confirming = ref(false)
 
 const canWrite = computed(() => userStore.hasPerm('talent:write'))
+
+// 低置信阈值：与后端 import_service.LOW_CONFIDENCE_THRESHOLD(0.8)、
+// todo_service.LOW_CONF 保持一致。历史前端用 0.7，导致 [0.7, 0.8) 的档案
+// 卡在「待确认」却不显示确认入口（方案 B 已统一为 0.8）。
+const CONF_THRESHOLD = 0.8
+
+// fieldConfidence 的内部键 → 中文名 + 详情取值路径。
+// readOnly：后端 confirm_fields 的 WRITABLE_FIELDS 不含该键，改动不会回写；
+// displayPath：无明文权限时详情只给脱敏值，此时禁止编辑，避免把脱敏串写进档案。
+interface ConfFieldMeta {
+  label: string
+  path: string[]
+  displayPath?: string[]
+  readOnly?: boolean
+}
+const CONF_FIELDS: Record<string, ConfFieldMeta> = {
+  name: { label: '姓名', path: ['name'], readOnly: true },
+  phone: { label: '手机号', path: ['basic', 'phone'], displayPath: ['basic', 'phoneMasked'] },
+  email: { label: '邮箱', path: ['basic', 'email'], displayPath: ['basic', 'emailMasked'] },
+  city: { label: '城市', path: ['basic', 'city'] },
+  gender: { label: '性别', path: ['basic', 'gender'] },
+  birth_month: { label: '出生年月', path: ['basic', 'birthMonth'] },
+  highest_edu: { label: '最高学历', path: ['education', 'highestEdu'] },
+  major: { label: '专业', path: ['education', 'major'] },
+  grad_month: { label: '毕业月份', path: ['education', 'gradMonth'] },
+  work_years: { label: '工作年限', path: ['work', 'workYears'] },
+  latest_company: { label: '当前公司', path: ['work', 'latestCompany'] },
+  latest_position: { label: '当前职位', path: ['work', 'latestPosition'] },
+  industry: { label: '行业', path: ['work', 'industry'] },
+  expect_position: { label: '期望岗位', path: ['expectation', 'position'] },
+  expect_city: { label: '期望城市', path: ['expectation', 'city'], readOnly: true },
+  expect_salary_min: { label: '期望薪资下限', path: ['expectation', 'salaryMin'] },
+  expect_salary_max: { label: '期望薪资上限', path: ['expectation', 'salaryMax'] },
+  available_date: { label: '到岗时间', path: ['expectation', 'availableDate'] },
+  address_city: { label: '住址城市', path: ['address', 'city'], readOnly: true },
+  address_district: { label: '住址区县', path: ['address', 'district'], readOnly: true },
+  current_salary: { label: '当前薪资', path: ['expectation', 'currentSalary'], readOnly: true },
+}
+
+interface ConfRow {
+  key: string
+  label: string
+  conf: number
+  original: string
+  draft: string
+  editable: boolean
+  displayOnly: boolean
+}
+const confRows = ref<ConfRow[]>([])
+const confirmingKey = ref('')
+const confirmingAll = ref(false)
+const acceptingHigh = ref(false)
 
 // ============================================================
 // 编辑档案（契约 2.6）
@@ -667,12 +796,79 @@ async function saveEdit() {
   }
 }
 
-const lowFields = computed(() => {
+function buildConfRows() {
   const fc = p.value?.fieldConfidence || {}
-  return Object.entries(fc)
-    .filter(([, v]) => typeof v === 'number' && v < 0.7)
-    .map(([k]) => k)
-})
+  const rows: ConfRow[] = []
+  for (const [key, raw] of Object.entries(fc)) {
+    const conf = Number(raw)
+    if (!Number.isFinite(conf) || conf >= CONF_THRESHOLD) continue
+    const meta = CONF_FIELDS[key] || { label: key, path: [], readOnly: true }
+    let display = meta.path.length ? formValue(p.value, meta.path) : ''
+    let editable = !meta.readOnly && meta.path.length > 0 && !!p.value
+    let displayOnly = false
+    if (!display && meta.displayPath) {
+      // 详情只返回脱敏值（无明文权限）：只读展示，确认时不回写
+      display = formValue(p.value, meta.displayPath)
+      editable = false
+      displayOnly = true
+    }
+    rows.push({
+      key, label: meta.label, conf,
+      original: display, draft: display, editable, displayOnly,
+    })
+  }
+  // 最不可信的排在最前面，便于优先核对
+  rows.sort((a, b) => a.conf - b.conf)
+  confRows.value = rows
+}
+
+// 逐项确认：只提交该项。用户改过值才带 value；未改则只传 name，
+// 后端会把该字段标为已核对但不写值（value=None 不再清空字段）。
+async function confirmOne(f: ConfRow) {
+  if (!p.value || confirmingKey.value || confirmingAll.value || acceptingHigh.value) return
+  const changed = f.editable && f.draft.trim() !== f.original.trim()
+  const payload = {
+    fields: [changed ? { name: f.key, value: f.draft.trim() } : { name: f.key }],
+  }
+  confirmingKey.value = f.key
+  try {
+    const res = await confirmFields(route.params.id as string, payload)
+    const d = res.data || {}
+    ElMessage.success(
+      `「${f.label}」已确认${changed ? '并保存新值' : ''}，当前状态：${STATUS[d.status] || d.status}`
+    )
+    await load()
+    await loadHistory()
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    confirmingKey.value = ''
+  }
+}
+
+// 全部确认：改动过的行带值提交，其余靠 acceptAllAbove=0 一律标记为已核对
+async function confirmAll() {
+  if (!p.value || confirmingAll.value) return
+  const changed = confRows.value
+    .filter((f) => f.editable && f.draft.trim() !== f.original.trim())
+    .map((f) => ({ name: f.key, value: f.draft.trim() }))
+  const count = confRows.value.length
+  confirmingAll.value = true
+  try {
+    const res = await confirmFields(route.params.id as string, {
+      fields: changed,
+      acceptAllAbove: 0,
+    })
+    const d = res.data || {}
+    ElMessage.success(`已确认 ${count} 个字段，当前状态：${STATUS[d.status] || d.status}`)
+    await load()
+    await loadHistory()
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    confirmingAll.value = false
+  }
+}
 
 const statusType = (s: string) => {
   if (s === 'active') return 'success'
@@ -690,23 +886,27 @@ async function load() {
   try {
     const res = await getTalent(route.params.id as string)
     p.value = res.data
+    buildConfRows()
   } catch {
     p.value = null
+    confRows.value = []
   } finally {
     loading.value = false
   }
 }
 
 async function acceptHighConfidence() {
-  confirming.value = true
+  if (acceptingHigh.value) return
+  acceptingHigh.value = true
   try {
     await confirmFields(route.params.id as string, { acceptAllAbove: 0.9 })
-    ElMessage.success('已接受高置信字段，剩余低置信字段仍需人工核对')
+    ElMessage.success('已接受置信度 ≥0.9 的字段，剩余低置信字段仍需人工核对')
     await load()
+    await loadHistory()
   } catch {
     /* 拦截器已提示 */
   } finally {
-    confirming.value = false
+    acceptingHigh.value = false
   }
 }
 
@@ -858,6 +1058,42 @@ function closeInviteDialog() {
   inviteResult.value = null
 }
 
+// ============================================================
+// 候选人转员工（显式确认，单向）：仅改档案类型，不自动建账号/分配角色
+// 按钮仅对「有写权限 + 候选人」可见；后端再校验一次权限与类型
+// ============================================================
+const converting = ref(false)
+const canConvertToEmployee = computed(
+  () => canWrite.value && p.value?.subjectType === 'candidate'
+)
+
+async function onConvertToEmployee() {
+  if (!p.value || converting.value) return
+  try {
+    await ElMessageBox.confirm(
+      `确认将「${p.value.name}」从候选人转为员工？\n\n` +
+        '• 仅变更档案类型，不会自动创建用户账号或分配角色\n' +
+        '• 转换后该档案会计入在岗统计，并纳入员工数据范围\n' +
+        '• 此操作为单向，转换后不可在页面转回候选人',
+      '转员工确认',
+      { type: 'warning', confirmButtonText: '确认转员工', cancelButtonText: '取消' }
+    )
+  } catch {
+    return // 用户取消，拦截器不提示
+  }
+  converting.value = true
+  try {
+    const res = await convertToEmployee(route.params.id as string)
+    ElMessage.success(res.data.alreadyEmployee ? '该档案已是员工' : '已转为员工')
+    await load()
+    await loadHistory()
+  } catch {
+    /* 拦截器已提示 */
+  } finally {
+    converting.value = false
+  }
+}
+
 onMounted(() => {
   load()
   loadHistory()
@@ -925,22 +1161,123 @@ onMounted(() => {
   color: var(--text-primary);
 }
 
-.low-banner {
+/* 档案确认卡片（方案 B）：低置信字段逐项核对 / 全部确认 */
+.confirm-card {
+  margin-bottom: 12px;
+}
+.confirm-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 16px;
-  margin-bottom: 12px;
-  background: var(--color-warning-light);
-  border: 1px solid #fde68a;
-  border-radius: var(--radius-md);
-  font-size: var(--font-sm);
-  color: #92400e;
 }
-.low-banner .t-xs {
-  margin-left: 6px;
-  color: #b45309;
+.confirm-head-left {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.confirm-alert {
+  margin-bottom: 12px;
+}
+.conf-table {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-base);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.conf-tr {
+  display: grid;
+  grid-template-columns: 132px 116px minmax(0, 1fr) 80px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-light);
+  font-size: var(--font-sm);
+}
+.conf-tr:last-child {
+  border-bottom: none;
+}
+.conf-th {
+  background: var(--bg-fill);
+  color: var(--text-tertiary);
+  font-size: var(--font-xs);
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+.conf-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.conf-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.conf-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.conf-bar {
+  flex: 1;
+  height: 6px;
+  background: var(--border-light);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.conf-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--color-warning);
+}
+.conf-score b {
+  flex: 0 0 34px;
+  text-align: right;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.conf-score b.conf-low {
+  color: var(--color-warning);
+}
+.conf-value {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.conf-hint {
+  line-height: 1.3;
+}
+.conf-action {
+  text-align: right;
+}
+.conf-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.confirm-btns {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .conf-tr {
+    grid-template-columns: 100px 84px minmax(0, 1fr) 64px;
+    gap: 8px;
+    padding: 9px 8px;
+  }
+  .conf-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .cols {

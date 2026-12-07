@@ -43,11 +43,14 @@ def list_matches(
     pageSize: int = Query(20, ge=1, le=100, alias="pageSize"),
     gradeBand: Optional[str] = None,
     sortBy: str = Query("score", description="score|shortfalls"),
+    onlyApplicants: bool = Query(False, description="仅看期望岗位与当前岗位对应的候选人"),
     db: Session = Depends(get_db),
     user=Depends(require_perm("match:compute")),
 ):
     ctx = load_perm_context(db, user)
-    data = MatchService(db).list_matches(ctx, position_id, page, pageSize, gradeBand, sortBy)
+    data = MatchService(db).list_matches(
+        ctx, position_id, page, pageSize, gradeBand, sortBy, onlyApplicants
+    )
     return ApiResponse(code=0, data=data)
 
 

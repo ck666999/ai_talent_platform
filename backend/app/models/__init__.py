@@ -66,6 +66,15 @@ from app.models.kb_miss_question import KbMissQuestion
 from app.models.orch_task import OrchTask
 from app.models.orch_node import OrchNode
 
+# ---- 受控 Agent / 长期记忆 / MySQL 关系图谱 ----
+from app.models.agent_run import AgentRun
+from app.models.agent_step import AgentStep
+from app.models.agent_memory import AgentMemory
+from app.models.agent_memory_source import AgentMemorySource
+from app.models.kg_entity import KgEntity
+from app.models.kg_relation import KgRelation
+from app.models.kg_sync_log import KgSyncLog
+
 __all__ = [
     # M1
     "SysDept", "SysUser", "SysRole", "SysUserRole", "SysPermission",
@@ -86,4 +95,6 @@ __all__ = [
     "TodoItem", "Notification", "NotificationSetting",
     "KbDocument", "KbDocVersion", "KbChunk", "KbQALog",
     "KbMissQuestion", "OrchTask", "OrchNode",
+    "AgentRun", "AgentStep", "AgentMemory", "AgentMemorySource",
+    "KgEntity", "KgRelation", "KgSyncLog",
 ]

@@ -9,7 +9,7 @@
 """
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Optional
 
@@ -118,7 +118,12 @@ class ExamTaskService:
         deadline = None
         if payload.deadlineAt:
             try:
-                deadline = datetime.fromisoformat(payload.deadlineAt.replace("Z", "+00:00")).replace(tzinfo=None)
+                parsed = datetime.fromisoformat(payload.deadlineAt.replace("Z", "+00:00"))
+                if parsed.tzinfo is not None:
+                    # 带时区（如前端旧版 Date 序列化的 ...T16:00:00.000Z）先换算到系统本地 UTC+8，
+                    # 再去掉 tzinfo 存库；否则会直接把 UTC 当时钟时间存下，早 8 小时。
+                    parsed = parsed.astimezone(timezone(timedelta(hours=8))).replace(tzinfo=None)
+                deadline = parsed
             except ValueError:
                 raise AppException(status_code=400, detail="deadlineAt 格式错误", code="40000")
 

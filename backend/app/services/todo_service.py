@@ -45,18 +45,25 @@ from app.models.talent_profile import TalentProfile
 from app.models.todo_item import TodoItem
 from app.models.training_record import TrainingRecord
 
-# 低置信阈值：与 M2 前端标黄一致
-LOW_CONF = 0.7
+# 低置信阈值：必须与建档阈值 import_service.LOW_CONFIDENCE_THRESHOLD(0.8) 保持一致。
+# 历史上这里是 0.7，导致置信度落在 [0.7, 0.8) 的档案被建档判为 pending_confirm，
+# 却既不生成待办、详情页也不显示确认入口，永久卡在「待确认」（方案 B 修复）。
+LOW_CONF = 0.8
 # 单次同步上限，防止异常数据把一次请求拖成全表扫描
 SCAN_LIMIT = 500
 
 # GA-1：内部标识符 → 业务语言（标题对用户可见，不出现英文字段名/节点键）；
 # 原始标识符经序列化 rawRef 透出，前端以悬浮 chip 保留可追溯性
+# 与前端 detail.vue 的 CONF_FIELDS 保持同一套中文名
 FIELD_LABELS = {
     "name": "姓名", "city": "城市", "latest_company": "当前公司",
     "latest_position": "当前职位", "highest_edu": "最高学历", "major": "专业",
-    "work_years": "工作年限", "expect_position": "期望职位", "birth_month": "出生年月",
-    "phone": "手机号", "email": "邮箱",
+    "work_years": "工作年限", "expect_position": "期望岗位", "birth_month": "出生年月",
+    "phone": "手机号", "email": "邮箱", "gender": "性别",
+    "grad_month": "毕业月份", "industry": "行业", "expect_city": "期望城市",
+    "expect_salary_min": "期望薪资下限", "expect_salary_max": "期望薪资上限",
+    "available_date": "到岗时间", "address_city": "住址城市",
+    "address_district": "住址区县", "current_salary": "当前薪资",
 }
 
 
@@ -355,7 +362,7 @@ class TodoService:
         return out
 
     def _scan_confirm_field(self, ctx: PermContext) -> list[TodoDraft]:
-        """M2 档案：低置信字段待确认。field_confidence 里 < 0.7 且未被确认的键"""
+        """M2 档案：低置信字段待确认。field_confidence 里 < LOW_CONF(0.8) 且未被确认的键"""
         q = self.db.query(TalentProfile).filter(
             TalentProfile.deleted_at.is_(None),
             TalentProfile.field_confidence.isnot(None),

@@ -1,0 +1,99 @@
+{
+  "config": {
+    "rerankInstruction": "Given a web search query, retrieve relevant passages that answer the query",
+    "rerankTopN": 8,
+    "currentMinScore": 0.5,
+    "embedProvider": "qwen3",
+    "sampleCount": 8,
+    "disclaimer": "本地自造小样本经验值；正式阈值须用甲方 ≥60 条标注样本重新标定"
+  },
+  "best": {
+    "threshold": 0.04,
+    "passed": 8,
+    "total": 8
+  },
+  "negMax": 0.0301,
+  "posMin": 0.1075,
+  "rows": [
+    {
+      "q": "年休假按工龄怎么算",
+      "expect_hit": true,
+      "category": "positive",
+      "score": 0.881777822971344,
+      "rerank_mode": "qwen3",
+      "vector_hits": 15,
+      "keyword_hits": 10,
+      "coarse_count": 15
+    },
+    {
+      "q": "迟到早退累计次数的处理规则",
+      "expect_hit": true,
+      "category": "positive",
+      "score": 0.8546906113624573,
+      "rerank_mode": "qwen3",
+      "vector_hits": 15,
+      "keyword_hits": 15,
+      "coarse_count": 15
+    },
+    {
+      "q": "临时外勤事后补登时限",
+      "expect_hit": true,
+      "category": "positive",
+      "score": 0.2372080236673355,
+      "rerank_mode": "qwen3",
+      "vector_hits": 15,
+      "keyword_hits": 3,
+      "coarse_count": 15
+    },
+    {
+      "q": "试用期最长几个月",
+      "expect_hit": true,
+      "category": "positive",
+      "score": 0.10753829777240753,
+      "rerank_mode": "qwen3",
+      "vector_hits": 15,
+      "keyword_hits": 8,
+      "coarse_count": 15
+    },
+    {
+      "q": "量子计算相关的差旅补贴政策",
+      "expect_hit": false,
+      "category": "negative",
+      "score": 0.008058628998696804,
+      "rerank_mode": "qwen3",
+      "vector_hits": 15,
+      "keyword_hits": 15,
+      "coarse_count": 15
+    },
+    {
+      "q": "股票投资亏损怎么报销",
+      "expect_hit": false,
+      "category": "negative",
+      "score": 0.003515648888424039,
+      "rerank_mode": "qwen3",
+      "vector_hits": 15,
+      "keyword_hits": 1,
+      "coarse_count": 15
+    },
+    {
+      "q": "公司食堂每周菜单",
+      "expect_hit": false,
+      "category": "negative",
+      "score": 0.030109118670225143,
+      "rerank_mode": "qwen3",
+      "vector_hits": 15,
+      "keyword_hits": 11,
+      "coarse_count": 15
+    },
+    {
+      "q": "员工子女入学优惠政策",
+      "expect_hit": false,
+      "category": "negative",
+      "score": 0.021808670833706856,
+      "rerank_mode": "qwen3",
+      "vector_hits": 15,
+      "keyword_hits": 14,
+      "coarse_count": 15
+    }
+  ]
+}

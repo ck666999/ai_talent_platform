@@ -54,6 +54,11 @@
               <el-option label="一般" value="normal" />
               <el-option label="较低" value="low" />
             </el-select>
+            <el-tooltip content="只看期望岗位与当前岗位对应的人；匹配本身是能力适配度，不等于本人应聘" placement="bottom">
+              <el-checkbox v-model="onlyApplicants" size="small" @change="loadMatches">
+                仅看应聘本岗位
+              </el-checkbox>
+            </el-tooltip>
             <el-button v-if="current" size="small" type="primary" :loading="computing" @click="recompute">
               重新计算
             </el-button>
@@ -104,10 +109,20 @@
                   <span class="gap-chip" :class="row.shortfallCount > 0 ? 'warn' : 'ok'">{{ row.shortfallCount }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="当前公司" min-width="220">
+              <el-table-column label="当前公司" min-width="200">
                 <template #default="{ row }">
                   <div>{{ row.latestCompany || '—' }}</div>
                   <div class="t-xs t-tertiary">{{ row.highestEdu || '' }} {{ row.city || '' }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="期望岗位" min-width="150">
+                <template #default="{ row }">
+                  <div v-if="row.expectPosition" class="row gap-4" style="flex-wrap: wrap">
+                    <span>{{ row.expectPosition }}</span>
+                    <span v-if="row.expectMatches" class="expect-tag ok">对口</span>
+                    <span v-else class="expect-tag off">不对口</span>
+                  </div>
+                  <span v-else class="t-xs t-tertiary">未填写</span>
                 </template>
               </el-table-column>
               <el-table-column label="数据时效" width="110">
@@ -126,7 +141,9 @@
           </div>
 
           <div class="result-foot t-xs t-tertiary">
-            另有 {{ excludedCount }} 人因硬性条件或能力数据缺失被排除（未被淘汰，仅未出分）
+            <span>另有 {{ excludedCount }} 人因硬性条件或能力数据缺失被排除（未被淘汰，仅未出分）</span>
+            <span v-if="current"> · 本岗位期望对口 {{ applicantCount }} 人</span>
+            <span> · 匹配分是能力适配度，不等于本人应聘</span>
           </div>
         </template>
       </div>
@@ -250,6 +267,9 @@ const matchLoading = ref(false)
 const computing = ref(false)
 const gradeBand = ref('')
 const excludedCount = ref(0)
+// B 方案：仅看期望岗位与当前岗位对应的候选人（默认开启，进入页面即按期望岗位过滤）
+const onlyApplicants = ref(true)
+const applicantCount = ref(0)
 
 const drawer = ref(false)
 const detail = ref<MatchDetail | null>(null)
@@ -280,9 +300,11 @@ async function loadMatches() {
     const res = await listMatches(current.value.id, {
       pageSize: 50,
       gradeBand: gradeBand.value || undefined,
+      onlyApplicants: onlyApplicants.value || undefined,
     })
     matches.value = res.data.list
     excludedCount.value = res.data.excludedCount
+    applicantCount.value = res.data.applicantCount ?? 0
   } catch {
     matches.value = []
   } finally {
@@ -527,6 +549,24 @@ onMounted(loadPositions)
 .result-foot {
   padding: 10px 16px;
   border-top: 1px solid var(--border-light);
+}
+/* 期望岗位对口标记：对口同色系绿、不对口中性灰，不用红（不是错误） */
+.expect-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: var(--font-xs);
+  line-height: 16px;
+}
+.expect-tag.ok {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+.expect-tag.off {
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  border: 1px solid var(--border-light);
 }
 .t-danger {
   color: var(--color-danger);

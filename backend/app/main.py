@@ -24,7 +24,7 @@ from app.routers import exam
 from app.routers import workbench
 from app.routers import kb
 from app.routers import bi
-from app.routers import orch
+from app.routers import orch, agent, agent_memory, graph
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +73,28 @@ async def lifespan(app: FastAPI):
         logger.info("M7 调度器已启动（间隔 %ss）", settings.SCHEDULER_INTERVAL_SEC)
     else:
         logger.info("M7 调度器已关闭（SCHEDULER_ENABLED=false）")
+
+    # RAG v2：后台预热本地 Qwen3 向量/精排模型。首次加载两个 0.6B 模型
+    # （含量化）在本机 CPU 上约需 3~4 分钟，若让第一个用户请求来触发，
+    # 页面会像卡死一样；改成启动后异步加载，服务照常可用。
+    # 预热期间的问答会自动降级为「规则重排 / LIKE」，就绪后自动走完整链路。
+    def _warmup_rag_models() -> None:
+        try:
+            from app.core.qwen_local import get_embedder, get_reranker, models_available
+            if not models_available():
+                logger.warning("[rag-v2] 本地 Qwen3 模型文件不齐，跳过预热")
+                return
+            if settings.EMBED_PROVIDER == "qwen3":
+                get_embedder()
+                logger.info("[rag-v2] Qwen3-Embedding 预热完成")
+            if settings.KB_RERANK_ENABLED:
+                get_reranker()
+                logger.info("[rag-v2] Qwen3-Reranker 预热完成")
+        except Exception as exc:
+            logger.warning("[rag-v2] 模型预热失败（检索将自动降级）：%s", exc)
+
+    import threading
+    threading.Thread(target=_warmup_rag_models, name="rag-v2-warmup", daemon=True).start()
 
     yield
 
@@ -159,6 +181,10 @@ app.include_router(kb.router, prefix="/api/v1")
 app.include_router(bi.router, prefix="/api/v1")
 # M7 多智能体编排
 app.include_router(orch.router, prefix="/api/v1")
+# 受控 Agent / 长期记忆 / 关系图谱：独立路由、独立权限、默认关闭
+app.include_router(agent.router, prefix="/api/v1")
+app.include_router(agent_memory.router, prefix="/api/v1")
+app.include_router(graph.router, prefix="/api/v1")
 # M1 权限审批流（申请单）
 from app.routers import auth_application
 app.include_router(auth_application.router, prefix="/api/v1")

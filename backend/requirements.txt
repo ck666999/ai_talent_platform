@@ -25,3 +25,11 @@ pymilvus>=2.6,<3
 
 # 缓存后端（可选：CACHE_BACKEND=redis 时启用；缺失/连接失败自动回退进程内缓存）
 redis>=4.5,<9
+
+# ===== 本地千问向量模型 / 精排模型（2026-12-05 新增）=====
+# torch 建议用 CPU 版：pip install torch --index-url https://download.pytorch.org/whl/cpu
+# 下面几项缺失时，检索自动降级为「bge-m3 向量 + 规则重排」，不会阻塞启动
+torch>=2.6
+transformers>=4.51.3
+huggingface_hub>=0.30
+jieba>=0.42

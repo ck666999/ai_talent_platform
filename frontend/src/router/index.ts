@@ -65,6 +65,15 @@ const routes: Array<RouteRecordRaw> = [
         meta: { requiresAuth: true, title: '岗位匹配', perm: 'position:read' },
       },
       {
+        // 岗位管理（M6.1）：列表 + 状态筛选 + 发布草稿入口。
+        // 路由只要求 position:read，页内「新建/发布」按钮再按 write/publish 细粒度显隐，
+        // 避免只读角色被弹回工作台。
+        path: 'positions',
+        name: 'PositionList',
+        component: () => import('@/views/position/list.vue'),
+        meta: { requiresAuth: true, title: '岗位管理', perm: 'position:read' },
+      },
+      {
         // 契约 3.2 POST /positions；工作台快捷入口 new_position 指向此路由（M8.1-附·P-38）
         path: 'positions/new',
         name: 'PositionNew',

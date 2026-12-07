@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     MILVUS_ENDPOINT: str = "http://localhost:19530"
     MILVUS_HOST: str = "localhost"
     MILVUS_PORT: int = 19530
+    # 服务器模式下的目标数据库（嵌入式 milvus-lite 忽略此配置）
+    MILVUS_DB_NAME: str = "default"
     MILVUS_COLLECTION: str = "kb_chunks"
     # 向量索引类型：milvus-lite 嵌入式下 HNSW 索引文件在 Windows 中文路径会落盘失败，
     # 本地开发改用 FLAT（小规模切片暴力检索足够）；Milvus 服务器生产仍用 HNSW。
@@ -74,11 +76,63 @@ class Settings(BaseSettings):
     KB_APPROX_USE_VECTOR: bool = True
 
     # ===== Embedding（向量检索开启时生效）=====
-    # openai=调用 LLM_BASE_URL 的 /embeddings（生产，vLLM bge-m3）
-    # hash=开发用确定性 n-gram 哈希向量（无 GPU/模型也能端到端验证链路，禁用于生产）
+    # openai=调用 LLM_BASE_URL 的 /embeddings（生产，vLLM bge-m3 / Ollama）
+    # qwen3 =本地 transformers 加载 Qwen3-Embedding-0.6B（真·千问向量模型，1024 维）
+    # hash  =开发用确定性 n-gram 哈希向量（无 GPU/模型也能端到端验证链路，禁用于生产）
     EMBED_PROVIDER: str = "hash"
     EMBED_DIM: int = 1024
     EMBED_BATCH_SIZE: int = 32
+
+    # ===== 本地 Qwen3 模型（向量 + 精排，离线、零费用）=====
+    # 模型目录相对 backend/ 解析；用 huggingface_hub 从 hf-mirror 下载后放这里
+    QWEN3_EMBED_MODEL_DIR: str = "models/Qwen3-Embedding-0.6B"
+    QWEN3_RERANK_MODEL_DIR: str = "models/Qwen3-Reranker-0.6B"
+    # query 侧指令前缀（文档侧不加，官方推荐用法；换成中文任务描述）
+    QWEN3_QUERY_INSTRUCTION: str = "根据用户的问题，检索能够回答该问题的企业制度条款"
+    # 官方模型卡建议 instruction 用英文（训练时大多为英文）。2026-12-05 实测：
+    # 中文 instruction 会让 Reranker 几乎总输出 "no"（正例 top1 仅 0.006~0.15），
+    # 改成官方英文默认后同一正例升到 0.45~0.88，负例仍 <0.02，判别力才真正可用。
+    QWEN3_RERANK_INSTRUCTION: str = "Given a web search query, retrieve relevant passages that answer the query"
+    # 制度切片很短，1024 token 足够；CPU 上越小越快
+    QWEN3_MAX_LENGTH: int = 1024
+    # int8 动态量化：0.6B 模型从约 2.4GB 降到约 0.7GB，两个模型常驻才放得进
+    # 本机可用内存（实测约 3.2GB）；同时明显加快 CPU 推理。精度损失对排序影响很小。
+    QWEN3_QUANTIZE: bool = True
+    # 限制 torch 线程数，避免和其它服务抢 CPU
+    QWEN3_NUM_THREADS: int = 4
+
+    # ===== 分层切片（2026-12-05 升级）=====
+    # 结构感知分块：先按「章/节/条」拆语义单元，超长再按句递归切，短片合并
+    KB_CHUNK_SIZE: int = 200
+    KB_CHUNK_OVERLAP: int = 50
+    KB_CHUNK_MIN_SIZE: int = 80
+
+    # ===== 混合检索（双路同时跑 + RRF 融合）=====
+    # hybrid=向量路 + BM25 关键词路同时召回再融合；vector=只用向量；keyword=只用关键词
+    KB_RETRIEVAL_MODE: str = "hybrid"
+    # RRF 倒数排名融合的平滑常数（教科书常用 60）
+    KB_RRF_K: int = 60
+    # 粗排：每一路各取多少候选、融合后取多少条进精排
+    KB_PER_ROUTE_TOP_N: int = 15
+    KB_COARSE_TOP_N: int = 15
+    # BM25 关键词路参数
+    KB_BM25_K1: float = 1.5
+    KB_BM25_B: float = 0.75
+
+    # ===== 精排（Qwen3-Reranker 重排序模型）=====
+    KB_RERANK_ENABLED: bool = True
+    RERANK_MODEL_NAME: str = "Qwen3-Reranker-0.6B"
+    # 只对粗排前 N 条做重排（CPU 上每对都要跑一次 0.6B 前向，控制耗时）
+    RERANK_TOP_N: int = 8
+    RERANK_BATCH_SIZE: int = 4
+    # rerank 输出的 yes 概率阈值；由 tests/kb_golden_eval_v2.py 实测标定
+    # 2026-12-05 本地 8 题分层标定：正例 top1 最低 0.1075 / 负例 top1 最高 0.0301，
+    # 取分离区间中值 0.06（结果见 tests/kb_rerank_threshold_eval_result.json）。
+    RERANK_MIN_SCORE: float = 0.06
+    # 超过该秒数直接降级为规则重排，避免单题卡死
+    # CPU 上 8 对精排正常约 60s，但本机同时跑 Ollama 生成时波动可超 90s，
+    # 90s 会误触发降级（实测回归第 1 题 TimeoutError），放宽到 180s。
+    RERANK_TIMEOUT_SEC: float = 180.0
 
     # ===== 缓存（Redis）=====
     # 后端开关：local=进程内 dict（默认，零依赖）；redis=本地/远程 Redis。
@@ -125,6 +179,18 @@ class Settings(BaseSettings):
     LLM_BASE_URL: str = "http://localhost:8000/v1"
     LLM_MODEL: str = "qwen2.5-32b"
     EMBED_MODEL: str = "BAAI/bge-m3"
+
+    # ===== 受控 Agent / 长期记忆 / 关系图谱（默认关闭，独立灰度）=====
+    AGENT_MODE: str = "off"  # off | assist；auto 暂不开放
+    AGENT_MODEL: str = "qwen2.5:3b-instruct"
+    AGENT_MAX_STEPS: int = 8
+    AGENT_REPLAN_LIMIT: int = 2
+    AGENT_TOOL_TIMEOUT_SEC: float = 15.0
+    MEMORY_ENABLED: bool = False
+    MEMORY_WRITE_MODE: str = "explicit"  # 仅显式新增/纠错
+    MEMORY_DEFAULT_TTL_DAYS: int = 180
+    GRAPH_ENABLED: bool = False
+    GRAPH_SYNC_ENABLED: bool = False
 
     # ===== M7 内置调度器 =====
     # 关闭方式：.env 里设 SCHEDULER_ENABLED=false

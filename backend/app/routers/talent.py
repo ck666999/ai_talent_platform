@@ -275,6 +275,21 @@ def confirm_fields(
 
 
 # ============================================================
+# 2.16 候选人转员工（显式确认，单向 candidate -> employee）
+#      只改档案类型，不自动建账号/分配角色
+# ============================================================
+@router.post("/{profile_id}/convert-to-employee", summary="候选人转员工")
+def convert_to_employee(
+    profile_id: int,
+    db: Session = Depends(get_db),
+    user=Depends(require_perm("talent:write")),
+):
+    ctx = _ctx(db, user)
+    data = TalentService(db).convert_to_employee(ctx, profile_id)
+    return ApiResponse(code=0, data=data)
+
+
+# ============================================================
 # 2.12 变更历史
 # ============================================================
 @router.get("/{profile_id}/history", summary="字段变更历史")

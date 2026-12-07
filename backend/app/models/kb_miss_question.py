@@ -18,4 +18,10 @@ class KbMissQuestion(Base):
     hit_count = Column(Integer, nullable=False, default=1)
     first_at = Column(DateTime, server_default=func.now(), nullable=False)
     last_at = Column(DateTime, server_default=func.now(), onupdate=func.now(), nullable=False)
-    status = Column(String(16), nullable=False, default="open", comment="open|todo_doc|ignored")
+    status = Column(String(16), nullable=False, default="open", comment="open|todo_doc|ignored|resolved")
+    # 2026-12-07 补充入库闭环：记录补到哪份文档/版本、谁在何时补充
+    resolved_doc_id = Column(BigInteger, nullable=True, comment="补充到的文档 id")
+    resolved_version_id = Column(BigInteger, nullable=True, comment="补充到的版本 id")
+    resolved_at = Column(DateTime, nullable=True, comment="补充完成时间")
+    resolved_by = Column(BigInteger, nullable=True, comment="补充操作人")
+    reopen_count = Column(Integer, nullable=False, default=0, comment="补充后再次未命中次数")

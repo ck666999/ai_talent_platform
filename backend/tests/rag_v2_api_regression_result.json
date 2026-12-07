@@ -1,0 +1,227 @@
+{
+  "summary": {
+    "passed": 7,
+    "total": 8
+  },
+  "results": [
+    {
+      "name": "正例-年假折现",
+      "user": "admin",
+      "question": "年假没休完能折现吗？",
+      "expect_hit": true,
+      "hit": true,
+      "ok": true,
+      "elapsed_s": 119.3,
+      "retrieval": "hybrid-rule",
+      "score_type": "keyword-count",
+      "answer_mode": "llm",
+      "llm_status": "llm",
+      "confidence": 0.9,
+      "rerank_mode": "rule",
+      "rerank_scores": [],
+      "vector_hits": 15,
+      "keyword_hits": 4,
+      "coarse_count": 15,
+      "notes": [
+        "Qwen3 精排不可用，降级规则重排：TimeoutError: "
+      ],
+      "citations": [
+        "员工考勤管理办法",
+        "员工考勤管理办法",
+        "员工考勤管理办法"
+      ],
+      "answer": "年假未休完的部分可以跨年度安排，但不能折现。\n\n注意：不同文档对此条款的表述存在不一致，建议咨询 HR 确认最终执行标准。"
+    },
+    {
+      "name": "正例-入职流程",
+      "user": "admin",
+      "question": "查询下公司的入职流程",
+      "expect_hit": true,
+      "hit": true,
+      "ok": true,
+      "elapsed_s": 112.4,
+      "retrieval": "hybrid-rerank",
+      "score_type": "rerank-probability",
+      "answer_mode": "llm",
+      "llm_status": "llm",
+      "confidence": 0.30300459265708923,
+      "rerank_mode": "qwen3",
+      "rerank_scores": [
+        0.1608,
+        0.0226,
+        0.0116
+      ],
+      "vector_hits": 15,
+      "keyword_hits": 15,
+      "coarse_count": 15,
+      "notes": [],
+      "citations": [
+        "招聘与入职流程手册",
+        "招聘与入职流程手册",
+        "招聘与入职流程手册"
+      ],
+      "answer": "公司入职流程包括提交相关材料、签订劳动合同、办理社保公积金增员及账号开通等步骤。"
+    },
+    {
+      "name": "正例-迟到认定",
+      "user": "admin",
+      "question": "弹性打卡迟到怎么认定？",
+      "expect_hit": true,
+      "hit": false,
+      "ok": false,
+      "elapsed_s": 32.98,
+      "retrieval": "hybrid-rerank",
+      "score_type": null,
+      "answer_mode": "rule-miss",
+      "llm_status": null,
+      "confidence": null,
+      "rerank_mode": "qwen3",
+      "rerank_scores": [
+        0.0069,
+        0.0106,
+        0.0007
+      ],
+      "vector_hits": 15,
+      "keyword_hits": 5,
+      "coarse_count": 15,
+      "notes": [],
+      "citations": [],
+      "answer": "未找到相关规定。"
+    },
+    {
+      "name": "负例-库外问题",
+      "user": "admin",
+      "question": "量子计算补贴怎么申请？",
+      "expect_hit": false,
+      "hit": false,
+      "ok": true,
+      "elapsed_s": 68.47,
+      "retrieval": "hybrid-rerank",
+      "score_type": null,
+      "answer_mode": "rule-miss",
+      "llm_status": null,
+      "confidence": null,
+      "rerank_mode": "qwen3",
+      "rerank_scores": [
+        0.0004,
+        0.0008,
+        0.0031
+      ],
+      "vector_hits": 15,
+      "keyword_hits": 9,
+      "coarse_count": 15,
+      "notes": [],
+      "citations": [],
+      "answer": "未找到相关规定。"
+    },
+    {
+      "name": "权限-员工问薪酬保密",
+      "user": "zhangsan",
+      "question": "薪酬保密制度具体规定是什么？",
+      "expect_hit": null,
+      "hit": false,
+      "ok": true,
+      "elapsed_s": 88.5,
+      "retrieval": "hybrid-rerank",
+      "score_type": null,
+      "answer_mode": "rule-miss",
+      "llm_status": null,
+      "confidence": null,
+      "rerank_mode": "qwen3",
+      "rerank_scores": [
+        0.0379,
+        0.0389,
+        0.0018
+      ],
+      "vector_hits": 15,
+      "keyword_hits": 6,
+      "coarse_count": 15,
+      "notes": [],
+      "citations": [],
+      "answer": "未找到相关规定。"
+    },
+    {
+      "name": "正例-员工问考勤",
+      "user": "zhangsan",
+      "question": "考勤周期是怎么算的？",
+      "expect_hit": true,
+      "hit": true,
+      "ok": true,
+      "elapsed_s": 99.29,
+      "retrieval": "hybrid-rerank",
+      "score_type": "rerank-probability",
+      "answer_mode": "llm",
+      "llm_status": "llm",
+      "confidence": 0.50594162940979,
+      "rerank_mode": "qwen3",
+      "rerank_scores": [
+        0.5059,
+        0.0048,
+        0.0109
+      ],
+      "vector_hits": 15,
+      "keyword_hits": 13,
+      "coarse_count": 15,
+      "notes": [],
+      "citations": [
+        "员工考勤管理办法",
+        "员工考勤管理办法"
+      ],
+      "answer": "考勤周期为自然月，即每个月的 1 日到月末的最后一天。"
+    },
+    {
+      "name": "负例-无关话题",
+      "user": "admin",
+      "question": "公司附近哪家咖啡好喝？",
+      "expect_hit": false,
+      "hit": false,
+      "ok": true,
+      "elapsed_s": 31.74,
+      "retrieval": "hybrid-rerank",
+      "score_type": null,
+      "answer_mode": "rule-miss",
+      "llm_status": null,
+      "confidence": null,
+      "rerank_mode": "qwen3",
+      "rerank_scores": [
+        0.0007,
+        0.0274,
+        0.0014
+      ],
+      "vector_hits": 15,
+      "keyword_hits": 11,
+      "coarse_count": 15,
+      "notes": [],
+      "citations": [],
+      "answer": "未找到相关规定。"
+    },
+    {
+      "name": "正例-培训学分",
+      "user": "admin",
+      "question": "培训学分怎么认定？",
+      "expect_hit": true,
+      "hit": true,
+      "ok": true,
+      "elapsed_s": 41.9,
+      "retrieval": "hybrid-rerank",
+      "score_type": "rerank-probability",
+      "answer_mode": "rule-fallback",
+      "llm_status": "insufficient",
+      "confidence": 0.3130757212638855,
+      "rerank_mode": "qwen3",
+      "rerank_scores": [
+        0.3131,
+        0.0232,
+        0.0068
+      ],
+      "vector_hits": 15,
+      "keyword_hits": 1,
+      "coarse_count": 15,
+      "notes": [],
+      "citations": [
+        "demo_培训学分认定规则"
+      ],
+      "answer": "根据《demo_培训学分认定规则》demo_培训学分认定规则 > 第三条：第三条 涉及敏感信息的材料须按密级管理，未经授权不得复制、外传或用于本职责以外的用途。\n第四条 各部门应于每季度末完成一次自查，并将结果汇总至归口管理部门备案。"
+    }
+  ]
+}

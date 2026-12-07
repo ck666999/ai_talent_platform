@@ -5,7 +5,8 @@
 用配置的 EmbeddingClient（.env: EMBED_PROVIDER=openai + bge-m3）重新向量化并
 重建集合，写入格式与 app/core/vector_store.py 完全一致（id=kb-{version_id}-{seq}）。
 
-重要：milvus-lite 是进程独占的，运行本脚本时后端必须停止，否则 db 被锁。
+重要：仅 milvus-lite 嵌入式模式是进程独占的（需先停后端）；连接 Milvus 服务器时
+无需停后端，且会按 MILVUS_DB_NAME 写入指定数据库（如 milvus_db）。
 运行：在 backend/ 下  D:/anaconda/python.exe scripts/rebuild_kb_vectors.py
 """
 import os
@@ -46,6 +47,7 @@ def load_active_chunks():
 
 def main():
     print("URI =", URI)
+    print("MILVUS_DB_NAME =", settings.MILVUS_DB_NAME if URI.startswith(("http://", "https://")) else "(嵌入式忽略)")
     print("EMBED_PROVIDER =", settings.EMBED_PROVIDER, "| EMBED_MODEL =", settings.EMBED_MODEL)
 
     rows, groups = load_active_chunks()
@@ -59,7 +61,10 @@ def main():
     print("Embedding 健康探测 = True")
 
     from pymilvus import MilvusClient
-    cli = MilvusClient(uri=URI)
+    cli_args = {"uri": URI}
+    if URI.startswith(("http://", "https://")) and settings.MILVUS_DB_NAME:
+        cli_args["db_name"] = settings.MILVUS_DB_NAME
+    cli = MilvusClient(**cli_args)
     if cli.has_collection(settings.MILVUS_COLLECTION):
         cli.drop_collection(settings.MILVUS_COLLECTION)
         print("已删除旧集合:", settings.MILVUS_COLLECTION)
@@ -78,14 +83,20 @@ def main():
         vectors = embedder.embed(texts)
         if len(vectors) != len(texts):
             print(f"WARN version {version_id}: 向量数不匹配，跳过"); continue
-        ok = vector_store.upsert_chunks(version_id, g["doc_id"], g["level"], vectors)
+        ok = vector_store.upsert_chunks(version_id, g["doc_id"], g["level"], vectors, texts)
         print(f"  version {version_id}: doc={g['doc_id']} level={g['level']} "
               f"chunks={len(texts)} write={'OK' if ok else 'FAIL'}")
         total += len(texts) if ok else 0
 
-    # 关键：写入后必须再 load_collection 一次，让 faiss 构建并持久化 HNSW 索引文件。
+    # 关键：写入后必须再 load_collection 一次，让 faiss 构建并持久化索引文件。
     # 否则进程退出后重开，milvus-lite 找不到 .idx 文件会报 "No such file or directory"。
     cli.load_collection(settings.MILVUS_COLLECTION)
+    # Milvus 服务器模式下 upsert 后数据可能仍在 growing segment，需 flush 才能读到准确 row_count
+    if URI.startswith(("http://", "https://")):
+        try:
+            cli.flush(settings.MILVUS_COLLECTION)
+        except Exception as e:
+            print(f"WARN: flush 失败（{e}），row_count 统计可能延迟")
     row_count = cli.get_collection_stats(settings.MILVUS_COLLECTION)["row_count"]
     cli.close()
     print(f"\n回填完成：写入 {total} 条 | 集合 row_count={row_count} | 索引已落盘")

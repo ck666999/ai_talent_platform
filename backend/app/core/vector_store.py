@@ -19,6 +19,15 @@ logger = logging.getLogger("vector_store")
 
 # 集合 schema 常量
 _DIM = settings.EMBED_DIM
+# 切片原文存入 Milvus VarChar（按 UTF-8 字节计长），超长按字节安全截断，避免写入失败
+_MAX_CONTENT_BYTES = 8192
+
+
+def _clip_content(text: str) -> str:
+    raw = (text or "").encode("utf-8")
+    if len(raw) <= _MAX_CONTENT_BYTES:
+        return text or ""
+    return raw[:_MAX_CONTENT_BYTES].decode("utf-8", errors="ignore")
 
 
 class VectorStore:
@@ -43,13 +52,16 @@ class VectorStore:
             return False
 
         uri = settings.MILVUS_ENDPOINT or f"http://{settings.MILVUS_HOST}:{settings.MILVUS_PORT}"
-        # 嵌入式模式：milvus-lite 要求父目录已存在
+        # 服务器模式可指定数据库；嵌入式 milvus-lite 不支持 db_name，且要求父目录已存在
+        conn = {"uri": uri}
         if not uri.startswith(("http://", "https://")):
             import os
             parent = os.path.dirname(os.path.abspath(uri))
             os.makedirs(parent, exist_ok=True)
+        elif settings.MILVUS_DB_NAME:
+            conn["db_name"] = settings.MILVUS_DB_NAME
         try:
-            self._client = MilvusClient(uri=uri)
+            self._client = MilvusClient(**conn)
             if not self._client.has_collection(settings.MILVUS_COLLECTION):
                 self._create_collection()
             self._client.load_collection(settings.MILVUS_COLLECTION)
@@ -70,8 +82,11 @@ class VectorStore:
             FieldSchema("version_id", DataType.INT64),
             FieldSchema("seq", DataType.INT64),
             FieldSchema("access_level", DataType.VARCHAR, max_length=16),
+            # 切片原文：便于在 Attu / 向量库直接查看每条向量对应的文本，
+            # 同时保留 MySQL kb_chunk.content 作为业务权威来源（检索仍回查 MySQL）。
+            FieldSchema("content", DataType.VARCHAR, max_length=_MAX_CONTENT_BYTES),
         ]
-        schema = CollectionSchema(fields, description="kb chunks")
+        schema = CollectionSchema(fields, description="kb chunks with source text")
         index_params = self._client.prepare_index_params()
         index_type = (settings.MILVUS_INDEX_TYPE or "HNSW").upper()
         # FLAT 无需索引文件，规避 milvus-lite 在 Windows 中文路径下 HNSW .idx 落盘失败；
@@ -100,9 +115,13 @@ class VectorStore:
     # 写入 / 删除
     # ------------------------------------------------------------
     def upsert_chunks(
-        self, version_id: int, doc_id: int, access_level: str, vectors: List[List[float]]
+        self, version_id: int, doc_id: int, access_level: str,
+        vectors: List[List[float]], texts: Optional[List[str]] = None
     ) -> bool:
-        """按 seq 顺序写入切片向量，vector_id 规则 kb-{version_id}-{seq}。"""
+        """按 seq 顺序写入切片向量，vector_id 规则 kb-{version_id}-{seq}。
+
+        texts 与 vectors 一一对应；不传时 content 写空串（兼容旧调用点）。
+        """
         if not self._ensure() or not vectors:
             return False
         try:
@@ -114,6 +133,7 @@ class VectorStore:
                     "version_id": int(version_id),
                     "seq": seq,
                     "access_level": access_level,
+                    "content": _clip_content(texts[seq]) if texts and seq < len(texts) else "",
                 }
                 for seq, vec in enumerate(vectors)
             ]

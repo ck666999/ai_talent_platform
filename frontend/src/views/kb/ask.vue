@@ -42,7 +42,7 @@
         <!-- 请求失败 -->
         <div v-else-if="t.error" class="a-card error-card">
           <el-icon :size="16"><WarningFilled /></el-icon>
-          <span>本次提问失败，请稍后重试。</span>
+          <span>{{ t.errorMsg || '本次提问失败，请稍后重试。' }}</span>
         </div>
 
         <template v-else-if="t.data">
@@ -137,9 +137,15 @@ async function doAsk() {
     const res = await kbAsk(q)
     turns.value[idx].data = res.data
     turns.value[idx].loading = false
-  } catch {
+  } catch (e: any) {
     turns.value[idx].loading = false
     turns.value[idx].error = true
+    // 区分超时 / 服务端异常 / 网络中断，便于定位而非笼统提示
+    turns.value[idx].errorMsg = e?.code === 'ECONNABORTED' || /timeout/i.test(e?.message || '')
+      ? '本次提问超时：模型或向量库首次加载较慢，请稍后重试。'
+      : e?.response
+        ? `服务端返回异常（${e.response.status}），请稍后重试。`
+        : '网络异常，请检查后端服务后重试。'
   } finally {
     asking.value = false
     scrollToTurn(idx)

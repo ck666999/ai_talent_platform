@@ -274,7 +274,11 @@ class TalentService:
 
         for item in payload.fields:
             attr = CAMEL_MAP.get(item.name, item.name)
-            if attr in WRITABLE_FIELDS:
+            # value 缺省（None）= 只确认置信度、不修改字段值。
+            # 详情页对「未改动」的行和无明文权限的脱敏字段都只传 name；
+            # 若把 None 写进档案会把真实手机号 / 薪资清空（M2 D2.7 数据保护）。
+            # 显式传空串 "" 仍表示用户主动清空该字段，语义保持不变。
+            if item.value is not None and attr in WRITABLE_FIELDS:
                 old = getattr(p, attr)
                 new = item.value
                 if attr in NUMERIC_FIELDS:
@@ -404,6 +408,41 @@ class TalentService:
             "page": page,
             "pageSize": page_size,
             "degraded": degraded,
+        }
+
+    # ---------- 2.16 候选人转员工（显式操作） ----------
+    def convert_to_employee(self, ctx: PermContext, profile_id: int) -> dict:
+        """候选人档案显式转为员工档案（单向 candidate -> employee）。
+
+        只改档案类型，不自动建账号/分配角色——账号绑定属用户管理流程。
+        已是 employee 时幂等返回，避免前端状态过时导致误报。
+        """
+        p = self.get_profile(ctx, profile_id)  # 权限 + 存在性校验（merged 已被过滤）
+        if p.subject_type == "employee":
+            return {
+                "profileId": profile_id,
+                "subjectType": "employee",
+                "version": p.version,
+                "alreadyEmployee": True,
+            }
+        if p.subject_type != "candidate":
+            raise AppException(
+                status_code=400, detail="仅候选人档案可转为员工", code="40000"
+            )
+        old = p.subject_type
+        p.subject_type = "employee"
+        p.version = p.version + 1
+        p.updated_by = ctx.user_id
+        self._write_change_log(
+            profile_id, "subject_type", old, "employee", "manual", ctx.user_id
+        )
+        self.db.commit()
+        self.db.refresh(p)
+        return {
+            "profileId": profile_id,
+            "subjectType": p.subject_type,
+            "version": p.version,
+            "alreadyEmployee": False,
         }
 
     # ---------- 2.12 历史 ----------

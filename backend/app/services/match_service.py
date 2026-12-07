@@ -84,6 +84,51 @@ def _major_ok(required: Optional[str], actual: Optional[str]) -> bool:
     return req in str(actual) or str(actual) in req
 
 
+# ---------- B 方案：期望岗位 vs 岗位名 的"应聘对应"判定 ----------
+# 只用于列表层"仅看应聘本岗位"筛选，不参与打分、不写库。
+# 规则克制：能对应才放行，宁可漏不要滥，避免把"市场总监"误判成"销售总监"。
+_EXPECT_NOISE = ("demo_", "demo", "（待发布）", "(待发布)", "-验证用", "验证用")
+_EXPECT_SUFFIX = ("工程师", "专家", "总监", "经理", "专员", "主管", "分析师", "架构师", "顾问", "师")
+
+
+def _norm_position(text: Optional[str]) -> str:
+    """岗位名归一化：去 demo 前缀/状态后缀/空白，保留核心词。"""
+    if not text:
+        return ""
+    s = str(text).strip()
+    for n in _EXPECT_NOISE:
+        s = s.replace(n, "")
+    return "".join(s.split()).lower()
+
+
+def _expect_core(text: Optional[str]) -> str:
+    """取岗位核心词：去掉通用职级后缀，如『后端开发工程师』→『后端开发』。"""
+    s = _norm_position(text)
+    for suf in _EXPECT_SUFFIX:
+        if s.endswith(suf) and len(s) > len(suf):
+            return s[:-len(suf)]
+    return s
+
+
+def expectation_matches(position_name: Optional[str], expect_position: Optional[str]) -> bool:
+    """
+    判断某人期望岗位是否"对应"当前岗位。
+    命中任一：①归一化后相等 ②一方包含另一方 ③去通用后缀的核心词相等/包含。
+    例：后端技术专家~后端工程师(核心后端技术/后端含"后端"?) 需核心包含；demo_前端开发工程师~前端开发工程师(相等)。
+    反例：市场总监 vs 销售总监（核心 市场 vs 销售，互不包含）→ False。
+    """
+    pn = _norm_position(position_name)
+    ep = _norm_position(expect_position)
+    if not pn or not ep:
+        return False
+    if pn == ep or pn in ep or ep in pn:
+        return True
+    pc, ec = _expect_core(position_name), _expect_core(expect_position)
+    if not pc or not ec:
+        return False
+    return pc == ec or pc in ec or ec in pc
+
+
 class MatchService:
     def __init__(self, db: Session):
         self.db = db
@@ -421,8 +466,9 @@ class MatchService:
         page_size: int,
         grade_band: Optional[str] = None,
         sort_by: str = "score",
+        only_applicants: bool = False,
     ) -> dict:
-        self._load_position(position_id)
+        pos = self._load_position(position_id)
 
         q = (
             self.db.query(MatchResult, TalentProfile)
@@ -435,13 +481,23 @@ class MatchService:
         if grade_band:
             q = q.filter(MatchResult.grade_band == grade_band)
 
-        if sort_by == "shortfalls":
-            q = q.order_by(MatchResult.total_score.asc())
+        # B 方案：仅看应聘本岗位。列表层过滤，不重算、不写库、不改分数。
+        # 用 Python 侧判定"期望岗位是否与本岗位对应"，保证规则可解释、可单测。
+        if only_applicants:
+            candidates = q.all()
+            rows = [
+                (mr, p) for mr, p in candidates
+                if expectation_matches(pos.name, p.expect_position)
+            ]
+            total = len(rows)
+            rows = rows[(page - 1) * page_size:page * page_size]
         else:
-            q = q.order_by(MatchResult.total_score.desc())
-
-        total = q.count()
-        rows = q.offset((page - 1) * page_size).limit(page_size).all()
+            if sort_by == "shortfalls":
+                q = q.order_by(MatchResult.total_score.asc())
+            else:
+                q = q.order_by(MatchResult.total_score.desc())
+            total = q.count()
+            rows = q.offset((page - 1) * page_size).limit(page_size).all()
 
         items = []
         for mr, p in rows:
@@ -462,10 +518,19 @@ class MatchService:
                 "gradeBand": mr.grade_band,
                 "shortfallCount": shortfall_count,
                 "dataAsOf": mr.data_as_of.isoformat() if mr.data_as_of else None,
+                # B 方案：暴露期望岗位，界面可直接看出"这个人想应聘什么"
+                "expectPosition": p.expect_position,
+                "expectMatches": expectation_matches(pos.name, p.expect_position),
             })
 
         # 被排除人数：同岗位下，有档案但无 match_result 的（硬性不过）
         excluded_count = self._count_excluded(ctx, position_id)
+
+        # 本岗位期望对口人数（不分页、不受开关影响），供界面提示"有多少人真正想应聘"
+        applicant_count = sum(
+            1 for mr, p in q.all()
+            if expectation_matches(pos.name, p.expect_position)
+        ) if not only_applicants else total
 
         return {
             "list": items,
@@ -473,6 +538,8 @@ class MatchService:
             "page": page,
             "pageSize": page_size,
             "excludedCount": excluded_count,
+            "applicantCount": applicant_count,
+            "onlyApplicants": only_applicants,
         }
 
     def _count_excluded(self, ctx: PermContext, position_id: int) -> int:

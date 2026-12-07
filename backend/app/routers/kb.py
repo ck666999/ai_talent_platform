@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db, require_perm
 from app.core.permission_context import load_perm_context
+from app.schemas.kb import FillMissRequest
 from app.schemas.talent import ApiResponse
 from app.services.kb_service import KbService
 
@@ -121,4 +122,25 @@ def list_miss_questions(
 ):
     ctx = load_perm_context(db, user)
     data = KbService(db).list_miss_questions(ctx)
+    return ApiResponse(code=0, data=data)
+
+
+# ============================================================
+# 36b 补充入库（页面按钮触发）
+# ============================================================
+@router.post("/kb/miss-questions/{miss_id}/fill", summary="补充未命中问题入库")
+def fill_miss_question(
+    miss_id: int,
+    payload: FillMissRequest,
+    db: Session = Depends(get_db),
+    user=Depends(require_perm("kb:write")),
+):
+    ctx = load_perm_context(db, user)
+    data = KbService(db).fill_miss(
+        ctx, miss_id,
+        content=payload.content,
+        category=payload.category,
+        access_level=payload.accessLevel,
+        title=payload.title,
+    )
     return ApiResponse(code=0, data=data)

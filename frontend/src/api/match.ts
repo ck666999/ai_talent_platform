@@ -29,6 +29,10 @@ export interface MatchListItem {
   gradeBand: 'high' | 'medium' | 'normal' | 'low'
   shortfallCount: number
   dataAsOf: string | null
+  /** 候选人期望岗位（B 方案：让"这个人想应聘什么"可见） */
+  expectPosition: string | null
+  /** 期望岗位是否与当前岗位对应（归一化/包含/核心词判定） */
+  expectMatches: boolean
 }
 
 export interface MatchDimension {
@@ -64,10 +68,36 @@ export interface MatchDetail {
   formula: string
 }
 
-export function listPositions(params?: { page?: number; pageSize?: number; status?: string; keyword?: string }) {
-  return request.get<never, { code: number; message: string; data: { list: Position[]; total: number } }>(
+export interface PositionListData {
+  list: Position[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export function listPositions(params?: {
+  page?: number
+  pageSize?: number
+  status?: string
+  deptId?: string
+  category?: string
+  keyword?: string
+}) {
+  return request.get<never, { code: number; message: string; data: PositionListData }>(
     '/positions',
     { params }
+  )
+}
+
+/** 发布岗位（契约 3.4 POST /positions/{id}/publish）；权限 position:publish（HR 负责人/系统管理员） */
+export interface PositionPublishResult {
+  status: string
+  publishedAt: string
+}
+
+export function publishPosition(id: string) {
+  return request.post<never, { code: number; message: string; data: PositionPublishResult }>(
+    `/positions/${id}/publish`
   )
 }
 
@@ -118,7 +148,14 @@ export function computeMatch(positionId: string) {
 
 export function listMatches(
   positionId: string,
-  params?: { page?: number; pageSize?: number; gradeBand?: string; sortBy?: string }
+  params?: {
+    page?: number
+    pageSize?: number
+    gradeBand?: string
+    sortBy?: string
+    /** 仅看期望岗位与当前岗位对应的候选人 */
+    onlyApplicants?: boolean
+  }
 ) {
   return request.get<
     never,
@@ -131,6 +168,8 @@ export function listMatches(
         page: number
         pageSize: number
         excludedCount: number
+        applicantCount: number
+        onlyApplicants: boolean
       }
     }
   >(`/match/${positionId}/list`, { params })

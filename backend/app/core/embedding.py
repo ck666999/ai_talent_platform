@@ -1,10 +1,15 @@
 """
 Embedding 客户端 - M3 知识库向量化
 
-两种提供者（EMBED_PROVIDER）：
-    openai  调用 LLM_BASE_URL 的 /embeddings（OpenAI 兼容协议，生产用 vLLM + bge-m3）
+三种提供者（EMBED_PROVIDER）：
+    qwen3   本地 transformers 加载 Qwen3-Embedding-0.6B（千问向量模型，1024 维，离线）；
+            query 侧自动加 instruction 前缀、文档侧不加（官方推荐用法）
+    openai  调用 LLM_BASE_URL 的 /embeddings（OpenAI 兼容协议，vLLM / Ollama bge-m3）
     hash    开发用确定性 n-gram 哈希向量：无需 GPU/模型即可端到端验证
             「切片入库 → 向量检索 → 引用召回」全链路。仅用于开发/测试，禁用于生产。
+
+is_query：区分「用户问题」与「文档切片」。Qwen3-Embedding 要求问题带指令前缀、
+文档不带；bge-m3 / hash 忽略这个参数（保持行为不变）。
 
 失败语义：embed() 抛异常由调用方捕获 → 知识库自动退化为 MySQL LIKE 关键词模式。
 """
@@ -45,9 +50,11 @@ class EmbeddingClient:
     # ------------------------------------------------------------
     # 批量向量化
     # ------------------------------------------------------------
-    def embed(self, texts: List[str]) -> List[List[float]]:
+    def embed(self, texts: List[str], is_query: bool = False) -> List[List[float]]:
         if not texts:
             return []
+        if self.provider == "qwen3":
+            return self._embed_qwen3(texts, is_query)
         if self.provider == "openai":
             return self._embed_openai(texts)
         if self.provider == "hash":
@@ -55,7 +62,21 @@ class EmbeddingClient:
         raise ValueError(f"未知 EMBED_PROVIDER: {self.provider}")
 
     def embed_query(self, text: str) -> List[float]:
-        return self.embed([text])[0]
+        return self.embed([text], is_query=True)[0]
+
+    # ------------------------------------------------------------
+    # 本地千问向量模型 Qwen3-Embedding-0.6B
+    # ------------------------------------------------------------
+    def _embed_qwen3(self, texts: List[str], is_query: bool = False) -> List[List[float]]:
+        from app.core.qwen_local import get_embedder
+
+        embedder = get_embedder()
+        # CPU 上批太大反而慢且吃内存，这里限到 8
+        batch = min(max(1, settings.EMBED_BATCH_SIZE), 8)
+        out: List[List[float]] = []
+        for i in range(0, len(texts), batch):
+            out.extend(embedder.embed(texts[i:i + batch], is_query=is_query))
+        return out
 
     # ------------------------------------------------------------
     # openai 兼容（vLLM / FastChat 等）

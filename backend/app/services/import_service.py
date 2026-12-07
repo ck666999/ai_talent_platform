@@ -27,6 +27,9 @@ from app.services.talent_service import compute_completeness
 ALLOWED_EXTS = {".pdf", ".docx", ".doc", ".jpg", ".jpeg", ".png", ".txt", ".md"}
 MAX_FILE_BYTES = 20 * 1024 * 1024
 MAX_FILES = 500
+# 建档低置信阈值：唯一基准值。todo_service.LOW_CONF 与前端 detail.vue 的
+# CONF_THRESHOLD 必须与此一致，否则会出现「建档判 pending_confirm，
+# 但详情页/待办都不给确认入口」的断点（方案 B 已统一为 0.8）。
 LOW_CONFIDENCE_THRESHOLD = 0.8
 
 

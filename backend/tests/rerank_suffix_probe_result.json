@@ -1,0 +1,68 @@
+{
+  "configs": [
+    "A_current_suffix_cn",
+    "B_official_suffix_cn",
+    "C_official_suffix_en"
+  ],
+  "samples": [
+    {
+      "name": "英文判别例（官方 README 用例）",
+      "query": "What is the capital of China?",
+      "expect": "doc0 应接近 1.0，doc1 应接近 0.0",
+      "scores": {
+        "A_current_suffix_cn": {
+          "values": [
+            0.2573,
+            0.0177
+          ],
+          "maxTokenLen": 107
+        },
+        "B_official_suffix_cn": {
+          "values": [
+            0.9975,
+            0.0001
+          ],
+          "maxTokenLen": 97
+        },
+        "C_official_suffix_en": {
+          "values": [
+            0.6918,
+            0.0003
+          ],
+          "maxTokenLen": 97
+        }
+      }
+    },
+    {
+      "name": "中文项目场景（年假折现）",
+      "query": "年假没休完能折现吗？",
+      "expect": "doc0（年假条款）应最高，doc1（迟到条款）应最低",
+      "scores": {
+        "A_current_suffix_cn": {
+          "values": [
+            0.9936,
+            0.7808,
+            0.5
+          ],
+          "maxTokenLen": 148
+        },
+        "B_official_suffix_cn": {
+          "values": [
+            0.9279,
+            0.0104,
+            0.0001
+          ],
+          "maxTokenLen": 138
+        },
+        "C_official_suffix_en": {
+          "values": [
+            0.9957,
+            0.0071,
+            0.0085
+          ],
+          "maxTokenLen": 138
+        }
+      }
+    }
+  ]
+}

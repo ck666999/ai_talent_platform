@@ -92,6 +92,18 @@ export function updateProfile(id: string, payload: TalentUpdatePayload) {
 }
 
 // ============================================================
+// 2.16 候选人转员工（单向 candidate→employee；不自动建账号/分配角色）
+// 幂等：已是员工时 alreadyEmployee=true，不重复写日志/升版本
+// ============================================================
+export function convertToEmployee(id: string) {
+  return request.post<never, {
+    code: number
+    message: string
+    data: { profileId: string; subjectType: string; version: number; alreadyEmployee: boolean }
+  }>(`/talent/${id}/convert-to-employee`)
+}
+
+// ============================================================
 // M2 批量导入（接口契约 2.1 / 2.2 / 2.3）
 // ============================================================
 export interface ImportCreateData {

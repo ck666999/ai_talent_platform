@@ -127,6 +127,11 @@
             <el-icon><Aim /></el-icon>
             <template #title>岗位匹配</template>
           </el-menu-item>
+          <!-- 岗位管理：只有能管理岗位的角色才显示，避免只读角色多出一个空菜单 -->
+          <el-menu-item v-if="userStore.hasAnyPerm(['position:write', 'position:publish'])" index="/positions">
+            <el-icon><Tickets /></el-icon>
+            <template #title>岗位管理</template>
+          </el-menu-item>
           <el-menu-item v-if="userStore.hasPerm('training:read')" index="/training">
             <el-icon><Reading /></el-icon>
             <template #title>培训履历</template>
@@ -255,6 +260,7 @@ const MENU_INDEXES = [
   '/talent',
   '/talent/import',
   '/match',
+  '/positions',
   '/training',
   '/notices',
   '/kb/docs',
